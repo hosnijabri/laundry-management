@@ -1,0 +1,646 @@
+// Blanchisserie — Phase 1 schema. Every tenant-owned table carries tenantId;
+// queries go through the tenant-scoped client in src/lib/db.ts.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  RECEPTION
+  WORKER
+  DRIVER
+}
+
+enum DeliveryKind {
+  PICKUP
+  RETURN
+}
+
+enum DeliveryStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+enum Stage {
+  WAITING
+  WASHING
+  DRY_CLEANING
+  DRYING
+  IRONING
+  QC
+  READY
+  COLLECTED
+}
+
+enum OrderStatus {
+  IN_PROGRESS
+  ON_HOLD
+  READY
+  COLLECTED
+}
+
+enum IssueType {
+  DAMAGE
+  STAIN_REMAINS
+  MISSING
+  OTHER
+}
+
+enum IssueStatus {
+  OPEN
+  RESOLVED
+}
+
+enum IssueResolution {
+  RETRY
+  RETURN_AS_IS
+  COMPENSATE
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  TRANSFER
+  CHEQUE
+}
+
+enum SupplyMove {
+  PURCHASE
+  USE
+  COUNT
+}
+
+model Tenant {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String
+  slug             String   @unique
+  currency         String   @default("TND")
+  defaultLocale    String   @default("ar")
+  firstOrderNumber Int      @default(1001)
+  phone            String   @default("")
+  address          String   @default("")
+  openingHours     String   @default("")
+  /// Matricule fiscal printed on invoices.
+  taxId            String   @default("")
+  /// Fixed price of one delivery trip (pickup or return); added to the order total.
+  deliveryFee      Decimal  @default(0) @db.Decimal(10, 3)
+  /// Most garments the shop wants due on one day; 0 = no limit. Reception gets a warning above it.
+  dailyCapacity    Int      @default(0)
+  /// WhatsApp templates and ticket texts per locale: { templates: { ticket|ready|reminder: {ar,fr,en} }, policy: {...}, tracking: {...} }
+  messages         Json     @default("{}")
+  createdAt        DateTime @default(now())
+
+  branches          Branch[]
+  users             User[]
+  customers         Customer[]
+  garmentTypes      GarmentType[]
+  services          Service[]
+  prices            Price[]
+  counter           OrderCounter?
+  orders            Order[]
+  orderItems        OrderItem[]
+  stageEvents       StageEvent[]
+  issues            Issue[]
+  notes             Note[]
+  payments          Payment[]
+  cashSessions      CashSession[]
+  expenseCategories ExpenseCategory[]
+  workshops         Workshop[]
+  expenses          Expense[]
+  notifications     NotificationLog[]
+  auditLogs         AuditLog[]
+  invoices          Invoice[]
+  deliveries        Delivery[]
+  garmentPhotos     GarmentPhoto[]
+  supplyItems       SupplyItem[]
+  supplyMovements   SupplyMovement[]
+}
+
+model Branch {
+  id       String @id @default(uuid()) @db.Uuid
+  tenantId String @db.Uuid
+  name     String
+  phone    String @default("")
+  address  String @default("")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  orders       Order[]
+  cashSessions CashSession[]
+  expenses     Expense[]
+
+  @@index([tenantId])
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @db.Uuid
+  name         String
+  email        String?
+  passwordHash String?
+  pinHash      String?
+  role         Role
+  active       Boolean  @default(true)
+  locale       String   @default("ar")
+  /// Workers tied to one workshop see only its items. Null = every workshop.
+  workshopId   String?  @db.Uuid
+  createdAt    DateTime @default(now())
+
+  tenant             Tenant            @relation(fields: [tenantId], references: [id])
+  workshop           Workshop?         @relation(fields: [workshopId], references: [id])
+  ordersCreated      Order[]           @relation("OrderCreatedBy")
+  ordersCollected    Order[]           @relation("OrderCollectedBy")
+  stageEvents        StageEvent[]
+  issuesReported     Issue[]           @relation("IssueCreatedBy")
+  issuesResolved     Issue[]           @relation("IssueResolvedBy")
+  notes              Note[]
+  payments           Payment[]
+  cashSessionsOpened CashSession[]     @relation("CashOpenedBy")
+  cashSessionsClosed CashSession[]     @relation("CashClosedBy")
+  expenses           Expense[]
+  notificationsSent  NotificationLog[]
+  auditLogs          AuditLog[]
+  invoicesCreated    Invoice[]
+  deliveriesCreated  Delivery[]        @relation("DeliveryCreatedBy")
+  deliveriesDone     Delivery[]        @relation("DeliveryDoneBy")
+  photosTaken        GarmentPhoto[]
+  supplyMovements    SupplyMovement[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+}
+
+model Customer {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @db.Uuid
+  phone           String
+  name            String
+  locale          String   @default("ar")
+  notes           String   @default("")
+  preferences     Json     @default("{}")
+  createdAt       DateTime @default(now())
+  /// Business client (hotel, restaurant…): orders go on a monthly invoice instead of being paid at the counter.
+  isBusiness      Boolean  @default(false)
+  /// Matricule fiscal of a business client.
+  taxId           String   @default("")
+  address         String   @default("")
+  /// Applied automatically to every order of this client (0-100).
+  discountPercent Int      @default(0)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  orders   Order[]
+  invoices Invoice[]
+  deliveries Delivery[]
+
+  @@unique([tenantId, phone])
+}
+
+model GarmentType {
+  id         String  @id @default(uuid()) @db.Uuid
+  tenantId   String  @db.Uuid
+  nameAr     String
+  nameFr     String
+  nameEn     String
+  icon       String  @default("shirt")
+  /// Multi-piece items: [{ nameAr, nameFr, nameEn, share }] with shares summing to 1. Empty = single piece.
+  pieces     Json    @default("[]")
+  sortOrder  Int     @default(0)
+  active     Boolean @default(true)
+  /// Where items of this type are processed.
+  workshopId String  @db.Uuid
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id])
+  workshop Workshop    @relation(fields: [workshopId], references: [id])
+  prices   Price[]
+  items    OrderItem[]
+
+  @@index([tenantId])
+}
+
+model Service {
+  id              String  @id @default(uuid()) @db.Uuid
+  tenantId        String  @db.Uuid
+  code            String
+  nameAr          String
+  nameFr          String
+  nameEn          String
+  route           Stage[]
+  priceMultiplier Decimal @default(1) @db.Decimal(6, 3)
+  sortOrder       Int     @default(0)
+  active          Boolean @default(true)
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id])
+  prices Price[]
+  items  OrderItem[]
+
+  @@unique([tenantId, code])
+}
+
+model Price {
+  id            String    @id @default(uuid()) @db.Uuid
+  tenantId      String    @db.Uuid
+  garmentTypeId String    @db.Uuid
+  serviceId     String    @db.Uuid
+  amount        Decimal   @db.Decimal(10, 3)
+  validFrom     DateTime  @default(now())
+  validTo       DateTime?
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id])
+  garmentType GarmentType @relation(fields: [garmentTypeId], references: [id])
+  service     Service     @relation(fields: [serviceId], references: [id])
+
+  @@index([tenantId, garmentTypeId, serviceId])
+}
+
+model OrderCounter {
+  tenantId          String @id @db.Uuid
+  nextNumber        Int
+  nextInvoiceNumber Int    @default(1)
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+}
+
+model Order {
+  id            String      @id @default(uuid()) @db.Uuid
+  tenantId      String      @db.Uuid
+  branchId      String      @db.Uuid
+  orderNumber   Int
+  paperTicketNo String?
+  customerId    String      @db.Uuid
+  status        OrderStatus @default(IN_PROGRESS)
+  receivedAt    DateTime    @default(now())
+  dueAt         DateTime
+  express       Boolean     @default(false)
+  inspected     Boolean     @default(false)
+  total         Decimal     @db.Decimal(10, 3)
+  discount      Decimal     @default(0) @db.Decimal(10, 3)
+  paid          Decimal     @default(0) @db.Decimal(10, 3)
+  /// Balance left unpaid at collection with OWNER approval.
+  credit        Boolean     @default(false)
+  rackSlot      String?
+  readyAt       DateTime?
+  collectedAt   DateTime?
+  collectedById String?     @db.Uuid
+  createdById   String      @db.Uuid
+  /// Set when a business client's order is put on a monthly invoice.
+  invoiceId     String?     @db.Uuid
+
+  tenant        Tenant            @relation(fields: [tenantId], references: [id])
+  branch        Branch            @relation(fields: [branchId], references: [id])
+  customer      Customer          @relation(fields: [customerId], references: [id])
+  invoice       Invoice?          @relation(fields: [invoiceId], references: [id])
+  createdBy     User              @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  collectedBy   User?             @relation("OrderCollectedBy", fields: [collectedById], references: [id])
+  items         OrderItem[]
+  notes         Note[]
+  payments      Payment[]
+  notifications NotificationLog[]
+  deliveries    Delivery[]
+  photos        GarmentPhoto[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, status])
+  @@index([tenantId, paperTicketNo])
+}
+
+model OrderItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  tenantId      String   @db.Uuid
+  orderId       String   @db.Uuid
+  itemSeq       Int
+  code          String
+  garmentTypeId String   @db.Uuid
+  pieceName     String
+  serviceId     String   @db.Uuid
+  priceSnapshot Decimal  @db.Decimal(10, 3)
+  colour        String
+  brand         String?
+  conditions    String[]
+  instructions  String[]
+  note          String?
+  setGroup      String?
+  currentStage  Stage    @default(WAITING)
+  onHold        Boolean  @default(false)
+  /// Snapshot of the garment type's workshop at intake, so later settings changes don't move work in progress.
+  workshopId    String   @db.Uuid
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  workshop    Workshop     @relation(fields: [workshopId], references: [id])
+  order       Order        @relation(fields: [orderId], references: [id])
+  garmentType GarmentType  @relation(fields: [garmentTypeId], references: [id])
+  service     Service      @relation(fields: [serviceId], references: [id])
+  stageEvents StageEvent[]
+  issues      Issue[]
+  notes       Note[]
+  photos      GarmentPhoto[]
+
+  @@unique([orderId, itemSeq])
+  @@unique([tenantId, code])
+  @@index([tenantId, currentStage])
+}
+
+model StageEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  tenantId    String    @db.Uuid
+  orderItemId String    @db.Uuid
+  fromStage   Stage
+  toStage     Stage
+  userId      String    @db.Uuid
+  device      String?
+  createdAt   DateTime  @default(now())
+  undoneAt    DateTime?
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([orderItemId])
+}
+
+model Issue {
+  id           String           @id @default(uuid()) @db.Uuid
+  tenantId     String           @db.Uuid
+  orderItemId  String           @db.Uuid
+  type         IssueType
+  note         String           @default("")
+  photoUrl     String?
+  status       IssueStatus      @default(OPEN)
+  resolution   IssueResolution?
+  createdById  String           @db.Uuid
+  resolvedById String?          @db.Uuid
+  createdAt    DateTime         @default(now())
+  resolvedAt   DateTime?
+
+  tenant     Tenant    @relation(fields: [tenantId], references: [id])
+  orderItem  OrderItem @relation(fields: [orderItemId], references: [id])
+  createdBy  User      @relation("IssueCreatedBy", fields: [createdById], references: [id])
+  resolvedBy User?     @relation("IssueResolvedBy", fields: [resolvedById], references: [id])
+
+  @@index([tenantId, status])
+}
+
+model Note {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  orderId     String   @db.Uuid
+  orderItemId String?  @db.Uuid
+  userId      String   @db.Uuid
+  body        String
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id])
+  order     Order      @relation(fields: [orderId], references: [id])
+  orderItem OrderItem? @relation(fields: [orderItemId], references: [id])
+  user      User       @relation(fields: [userId], references: [id])
+
+  @@index([orderId])
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  tenantId      String        @db.Uuid
+  orderId       String        @db.Uuid
+  /// Negative amount = refund.
+  amount        Decimal       @db.Decimal(10, 3)
+  method        PaymentMethod
+  cashSessionId String?       @db.Uuid
+  userId        String        @db.Uuid
+  createdAt     DateTime      @default(now())
+
+  tenant      Tenant       @relation(fields: [tenantId], references: [id])
+  order       Order        @relation(fields: [orderId], references: [id])
+  cashSession CashSession? @relation(fields: [cashSessionId], references: [id])
+  user        User         @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, createdAt])
+  @@index([orderId])
+}
+
+model CashSession {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @db.Uuid
+  branchId       String    @db.Uuid
+  openedById     String    @db.Uuid
+  openingAmount  Decimal   @db.Decimal(10, 3)
+  expectedAmount Decimal   @default(0) @db.Decimal(10, 3)
+  countedAmount  Decimal?  @db.Decimal(10, 3)
+  closedById     String?   @db.Uuid
+  openedAt       DateTime  @default(now())
+  closedAt       DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  branch   Branch    @relation(fields: [branchId], references: [id])
+  openedBy User      @relation("CashOpenedBy", fields: [openedById], references: [id])
+  closedBy User?     @relation("CashClosedBy", fields: [closedById], references: [id])
+  payments Payment[]
+
+  @@index([tenantId, closedAt])
+}
+
+model Workshop {
+  id        String  @id @default(uuid()) @db.Uuid
+  tenantId  String  @db.Uuid
+  nameAr    String
+  nameFr    String
+  nameEn    String
+  sortOrder Int     @default(0)
+  active    Boolean @default(true)
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  garmentTypes GarmentType[]
+  users        User[]
+  items        OrderItem[]
+
+  @@index([tenantId])
+}
+
+model ExpenseCategory {
+  id       String  @id @default(uuid()) @db.Uuid
+  tenantId String  @db.Uuid
+  nameAr   String
+  nameFr   String
+  nameEn   String
+  active   Boolean @default(true)
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  expenses Expense[]
+
+  @@index([tenantId])
+}
+
+model Expense {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  branchId    String   @db.Uuid
+  categoryId  String   @db.Uuid
+  amount      Decimal  @db.Decimal(10, 3)
+  date        DateTime
+  note        String?
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  branch         Branch          @relation(fields: [branchId], references: [id])
+  category       ExpenseCategory @relation(fields: [categoryId], references: [id])
+  createdBy      User            @relation(fields: [createdById], references: [id])
+  supplyPurchase SupplyMovement?
+
+  @@index([tenantId, date])
+}
+
+model NotificationLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  orderId   String   @db.Uuid
+  channel   String   @default("WHATSAPP_LINK")
+  template  String
+  sentById  String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  order  Order  @relation(fields: [orderId], references: [id])
+  sentBy User   @relation(fields: [sentById], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  userId    String   @db.Uuid
+  action    String
+  entity    String
+  entityId  String
+  before    Json?
+  after     Json?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+/// Monthly invoice of a business client: one row per invoice, its orders point to it.
+/// Prices include TVA; HT/TVA are derived from totalTtc and vatRate when printing.
+model Invoice {
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @db.Uuid
+  number        Int
+  customerId    String         @db.Uuid
+  periodStart   DateTime
+  periodEnd     DateTime
+  issuedAt      DateTime       @default(now())
+  totalTtc      Decimal        @db.Decimal(10, 3)
+  /// Deposits already taken on these orders before invoicing.
+  alreadyPaid   Decimal        @db.Decimal(10, 3)
+  /// Timbre fiscal added to the amount due.
+  stamp         Decimal        @db.Decimal(10, 3)
+  vatRate       Decimal        @default(19) @db.Decimal(5, 2)
+  paidAt        DateTime?
+  paymentMethod PaymentMethod?
+  cancelledAt   DateTime?
+  createdById   String         @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  createdBy User     @relation(fields: [createdById], references: [id])
+  orders    Order[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, customerId])
+}
+
+/// Shop supplies (detergent, hangers, bags…). `quantity` is the current stock.
+model SupplyItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  name        String
+  unit        String
+  quantity    Decimal  @default(0) @db.Decimal(12, 3)
+  /// Alert when quantity falls to or below this.
+  minQuantity Decimal  @default(0) @db.Decimal(12, 3)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id])
+  movements SupplyMovement[]
+
+  @@index([tenantId])
+}
+
+/// Every stock change. `delta` is signed (+ purchase, - use, ± count correction).
+model SupplyMovement {
+  id        String     @id @default(uuid()) @db.Uuid
+  tenantId  String     @db.Uuid
+  itemId    String     @db.Uuid
+  type      SupplyMove
+  delta     Decimal    @db.Decimal(12, 3)
+  /// Purchases only: the matching expense.
+  expenseId String?    @unique @db.Uuid
+  note      String?
+  userId    String     @db.Uuid
+  createdAt DateTime   @default(now())
+
+  tenant  Tenant     @relation(fields: [tenantId], references: [id])
+  item    SupplyItem @relation(fields: [itemId], references: [id])
+  expense Expense?   @relation(fields: [expenseId], references: [id])
+  user    User       @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, itemId])
+}
+
+/// One trip by the driver: PICKUP = fetch dirty clothes (the order is created at the shop afterwards),
+/// RETURN = bring a ready order back. The fee is part of the linked order's total.
+model Delivery {
+  id            String         @id @default(uuid()) @db.Uuid
+  tenantId      String         @db.Uuid
+  kind          DeliveryKind
+  status        DeliveryStatus @default(PENDING)
+  customerId    String         @db.Uuid
+  orderId       String?        @db.Uuid
+  address       String
+  scheduledFor  DateTime       @db.Date
+  fee           Decimal        @default(0) @db.Decimal(10, 3)
+  note          String         @default("")
+  createdById   String         @db.Uuid
+  createdAt     DateTime       @default(now())
+  doneAt        DateTime?
+  doneById      String?        @db.Uuid
+
+  tenant    Tenant   @relation(fields: [tenantId], references: [id])
+  customer  Customer @relation(fields: [customerId], references: [id])
+  order     Order?   @relation(fields: [orderId], references: [id])
+  createdBy User     @relation("DeliveryCreatedBy", fields: [createdById], references: [id])
+  doneBy    User?    @relation("DeliveryDoneBy", fields: [doneById], references: [id])
+
+  @@index([tenantId, status, scheduledFor])
+  @@index([orderId])
+}
+
+/// Intake photo of a garment (stored in the database, so backups cover it). Already shrunk to a small JPEG by the browser.
+model GarmentPhoto {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  orderId     String   @db.Uuid
+  orderItemId String   @db.Uuid
+  data        Bytes
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  order     Order     @relation(fields: [orderId], references: [id])
+  orderItem OrderItem @relation(fields: [orderItemId], references: [id])
+  createdBy User      @relation(fields: [createdById], references: [id])
+
+  @@index([orderId])
+  @@index([orderItemId])
+}
