@@ -7,8 +7,14 @@ export async function setEnglishCookie(page: Page) {
   await page.context().addCookies([{ name: "locale", value: "en", url: "http://localhost:3000" }]);
 }
 
+/** The shop's own device: someone has signed in on it before, so the staff PIN list shows. */
+async function asShopDevice(page: Page) {
+  await page.context().addCookies([{ name: "tenant", value: "yasmine", url: "http://localhost:3000" }]);
+}
+
 export async function loginOwner(page: Page) {
   await setEnglishCookie(page);
+  await asShopDevice(page);
   await page.goto("/login");
   await page.getByRole("tab", { name: "Owner" }).click();
   await page.getByLabel("Email").fill(OWNER.email);
@@ -20,6 +26,7 @@ export async function loginOwner(page: Page) {
 
 export async function loginPin(page: Page, name: string, pin: string, home: RegExp) {
   await setEnglishCookie(page);
+  await asShopDevice(page);
   await page.goto("/login");
   await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
   for (const d of pin) await page.getByRole("button", { name: d, exact: true }).click();
@@ -40,9 +47,8 @@ export async function logout(page: Page) {
 }
 
 /** Creates an order at reception for a fresh customer and returns its number. */
-export async function createOrder(page: Page, garments: string[]): Promise<number> {
+export async function createOrder(page: Page, garments: string[], phone = `2${String(Date.now()).slice(-7)}`): Promise<number> {
   await page.goto("/reception");
-  const phone = `2${String(Date.now()).slice(-7)}`;
   await page.getByLabel("Customer phone or name").fill(phone);
   await page.getByPlaceholder("New customer's name").fill("Smoke Test");
   await page.getByRole("button", { name: "Add customer" }).click();

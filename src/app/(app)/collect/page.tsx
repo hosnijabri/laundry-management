@@ -6,6 +6,7 @@ import { fmtDateTime } from "@/lib/format";
 import { fromMillimes, toMillimes } from "@/lib/rules";
 import { EmptyState, Ltr, PageHeader, Pill, Section } from "@/components/bits";
 import { OrderSearch } from "@/components/order-search";
+import { cn } from "@/lib/utils";
 
 export const metadata = { title: "Collect" };
 
@@ -41,34 +42,45 @@ export default async function CollectPage() {
         {ready.length === 0 ? (
           <EmptyState title={t("collect.noneReady")} />
         ) : (
-          <ul className="grid gap-2">
+          // The rack: one hanger per ready order, slot number on the tag, oldest first.
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3 xl:grid-cols-4">
             {ready.map((o) => {
               const days = daysSince(o.readyAt!);
               const balance = toMillimes(o.total) - toMillimes(o.paid);
               return (
-                <li key={o.id}>
+                <li key={o.id} className="relative pt-9">
+                  {/* rail segment (joins its neighbours across the gap) and the hook */}
+                  <span aria-hidden className="absolute inset-x-[-0.5rem] top-2 h-1.5 rounded-full bg-gradient-to-b from-border to-muted-foreground/40" />
+                  <svg aria-hidden viewBox="0 0 24 30" className="absolute start-1/2 top-0.5 h-9 w-6 -translate-x-1/2 rtl:translate-x-1/2 text-muted-foreground">
+                    <path d="M12 29 V20 M12 20 L3 28 M12 20 L21 28 M12 20 V14 a4 4 0 1 0 -4 -4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
                   <Link
                     href={`/orders/${o.id}`}
-                    className={`flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 rounded-xl border bg-card px-4 py-2 hover:border-primary ${days >= 7 ? "border-s-4 border-s-bad" : ""}`}
-                  >
-                    <Ltr className="text-2xl font-bold">{o.orderNumber}</Ltr>
-                    <span className="me-auto">
-                      <span className="block font-semibold">{o.customer.name}</span>
-                      <span className="text-sm text-muted-foreground">
-                        {t("ticket.items", { count: o._count.items })} · {t("collect.readySince", { date: fmtDateTime(o.readyAt!, locale) })}
-                      </span>
-                    </span>
-                    {balance > 0 ? (
-                      <span className="text-sm">
-                        {t("ticket.balance")} <Ltr className="font-semibold">{fromMillimes(balance)}</Ltr>
-                      </span>
-                    ) : (
-                      <Pill tone="good">{t("collect.paid")}</Pill>
+                    className={cn(
+                      "hanger rise flex h-full flex-col items-center gap-1.5 rounded-2xl border border-border/70 bg-card px-3 pt-3 pb-3 text-center shadow-card hover:border-primary",
+                      days >= 7 && "border-t-4 border-t-bad",
                     )}
-                    <Pill tone="good">
-                      {t("collect.rack")} <Ltr>{o.rackSlot ?? "—"}</Ltr>
-                    </Pill>
-                    {days >= 7 ? <Pill tone="bad">{t("collect.daysWaiting", { count: days })}</Pill> : null}
+                  >
+                    {/* Order number first for screen readers and search; the rack tag is drawn above it. */}
+                    <Ltr className="text-lg font-bold">{o.orderNumber}</Ltr>
+                    <span className="order-first rounded-lg bg-good-soft px-3 py-1 text-good">
+                      <span className="block text-[10px] font-semibold uppercase">{t("collect.rack")}</span>
+                      <Ltr className="block text-2xl leading-tight font-bold">{o.rackSlot ?? "—"}</Ltr>
+                    </span>
+                    <bdi className="line-clamp-1 font-semibold">{o.customer.name}</bdi>
+                    <span className="text-xs text-muted-foreground">
+                      {t("ticket.items", { count: o._count.items })} · {fmtDateTime(o.readyAt!, locale)}
+                    </span>
+                    <span className="mt-auto flex flex-wrap justify-center gap-1 pt-1">
+                      {balance > 0 ? (
+                        <Pill tone="warn">
+                          {t("ticket.balance")} <Ltr>{fromMillimes(balance)}</Ltr>
+                        </Pill>
+                      ) : (
+                        <Pill tone="good">{t("collect.paid")}</Pill>
+                      )}
+                      {days >= 7 ? <Pill tone="bad">{t("collect.daysWaiting", { count: days })}</Pill> : null}
+                    </span>
                   </Link>
                 </li>
               );

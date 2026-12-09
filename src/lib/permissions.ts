@@ -17,7 +17,9 @@ export type Action =
   | "invoices.manage" // business clients' monthly invoices
   | "supplies.manage"
   | "delivery.manage" // request or cancel pickups and returns
-  | "delivery.run"; // see the delivery list and mark trips done // shop supplies stock (purchases also create expenses)
+  | "delivery.run" // see the delivery list and mark trips done // shop supplies stock (purchases also create expenses)
+  | "team.view" // team leaderboard (points only); staff see it when the owner allows
+  | "bonus.manage"; // game rules, activity feed, awarding bonuses
 
 const MATRIX: Record<Action, Role[]> = {
   "order.create": ["OWNER", "MANAGER", "RECEPTION"],
@@ -36,6 +38,8 @@ const MATRIX: Record<Action, Role[]> = {
   "supplies.manage": ["OWNER", "MANAGER"],
   "delivery.manage": ["OWNER", "MANAGER", "RECEPTION"],
   "delivery.run": ["OWNER", "MANAGER", "RECEPTION", "DRIVER"],
+  "team.view": ["OWNER", "MANAGER", "RECEPTION", "WORKER", "DRIVER"],
+  "bonus.manage": ["OWNER"],
 };
 
 export function can(role: Role | string, action: Action): boolean {

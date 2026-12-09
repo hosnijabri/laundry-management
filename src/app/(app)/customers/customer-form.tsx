@@ -17,7 +17,17 @@ import { saveCustomer } from "@/actions/customers";
 
 export type CustomerValues = z.input<typeof customerSchema>;
 
-const EMPTY: CustomerValues = { name: "", phone: "", locale: "ar", isBusiness: false, taxId: "", address: "", discountPercent: 0 };
+const EMPTY: CustomerValues = {
+  name: "",
+  phone: "",
+  locale: "ar",
+  isBusiness: false,
+  taxId: "",
+  address: "",
+  discountPercent: 0,
+  familyName: "",
+  familyPhone: "",
+};
 
 /** New / edit customer. Business terms are shown only to roles allowed to set prices. */
 export function CustomerDialog({ row, canTerms, trigger }: { row: CustomerValues | null; canTerms: boolean; trigger: React.ReactNode }) {
@@ -68,6 +78,20 @@ export function CustomerDialog({ row, canTerms, trigger }: { row: CustomerValues
               <option value="en">English</option>
             </select>
           </div>
+          <fieldset className="grid gap-3 rounded-xl border bg-muted/40 p-3">
+            <legend className="px-1 text-sm font-semibold">{t("customers.family")}</legend>
+            <p className="text-sm text-muted-foreground">{t("customers.familyHint")}</p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="grid gap-1.5">
+                <Label htmlFor="c-family-name">{t("customers.familyName")}</Label>
+                <Input id="c-family-name" className="h-11" {...form.register("familyName")} />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="c-family-phone">{t("customers.familyPhone")}</Label>
+                <Input id="c-family-phone" dir="ltr" inputMode="tel" className="h-11" aria-invalid={!!err.familyPhone} {...form.register("familyPhone")} />
+              </div>
+            </div>
+          </fieldset>
           {canTerms ? (
             <>
               <label className="flex min-h-11 items-center gap-3 font-medium">

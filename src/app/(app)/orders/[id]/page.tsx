@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { CheckCircle2, Plus, Printer, Ticket, Truck } from "lucide-react";
+import { CheckCircle2, Plus, Printer, Tags, Ticket, Truck } from "lucide-react";
 import { requirePage } from "@/lib/session";
 import { tenantDb } from "@/lib/db";
 import { can } from "@/lib/permissions";
@@ -13,10 +13,14 @@ import { shopToday } from "@/lib/domain";
 import { DeliveryDialog } from "@/components/delivery-dialog";
 import { ItemPhotos } from "@/components/item-photos";
 import { Callout, Ltr, Pill, Section, Swatch, stageTone, statusTone } from "@/components/bits";
+import { CYCLE, StageRail, cycleStep } from "@/components/motion/stage-rail";
 import { GarmentIcon } from "@/components/garment-icon";
+import { trackUrl } from "@/lib/public-url";
 import { CustomerTicket, WorkshopTicket } from "@/components/ticket";
 import { CollectPanel, PaymentForm, WhatsAppLink } from "@/components/order-actions";
 import { Button } from "@/components/ui/button";
+import { LoyaltyCard } from "@/components/loyalty-card";
+import { loyaltyRules, loyaltyStatus, rewardOn } from "@/lib/loyalty";
 
 export const metadata = { title: "Order" };
 
@@ -31,6 +35,14 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
 
   const now = new Date();
   const late = isLate(o, now);
+  const db = tenantDb(user.tenantId);
+  const [track, tenantRules] = await Promise.all([
+    trackUrl(o.trackToken),
+    db.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { loyaltyRules: true } }),
+  ]);
+  const loyalty = loyaltyRules(tenantRules.loyaltyRules);
+  const points = await loyaltyStatus(db, o.customer, loyalty);
+  const reward = !o.collectedAt && o.balanceM > 0 ? fromMillimes(rewardOn(o.balanceM, loyalty)) : null;
   const waOrder = { ...o, itemCount: o.items.length };
   const photoEdit = !o.collectedAt && can(user.role, "order.create");
   const canRequest =
@@ -41,11 +53,14 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
     const k = i.onHold ? "ON_HOLD" : i.stage;
     stageCounts.set(k, (stageCounts.get(k) ?? 0) + 1);
   });
+  // The order is as far along the cycle as its slowest garment.
+  const slowest = o.items.reduce((a, i) => (cycleStep(i.stage) < cycleStep(a.stage) ? i : a), o.items[0]);
+  const step = o.status === "COLLECTED" || !slowest ? 4 : cycleStep(slowest.stage);
 
   return (
     <div className="grid gap-4">
       {isNew === "1" ? (
-        <Callout tone="good" className="flex items-center gap-2 text-base">
+        <Callout tone="good" className="pop flex items-center gap-2 text-base">
           <CheckCircle2 className="size-5" /> {t("order.created", { number: o.orderNumber })}
         </Callout>
       ) : null}
@@ -64,6 +79,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         {late ? <Pill tone="bad">{t("common.late")}</Pill> : null}
       </div>
 
+      <div className="rise rounded-2xl border border-border/70 bg-card px-3 py-4 shadow-card sm:px-5">
+        <StageRail
+          label={t("workshop.stages")}
+          current={step}
+          held={o.items.some((i) => i.onHold)}
+          labels={CYCLE.map((s, i) => t(`stages.${i === step && slowest ? slowest.stage : s}`))}
+        />
+      </div>
+
       <div className="flex flex-wrap gap-2">
         <Button asChild className="h-11">
           <Link href={`/print/ticket/${o.id}?copy=both`} target="_blank">
@@ -80,8 +104,13 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
             {t("order.printWorkshop")}
           </Link>
         </Button>
+        <Button asChild variant="outline" className="h-11">
+          <Link href={`/print/labels/${o.id}`} target="_blank">
+            <Tags /> {t("labels.print", { count: o.items.length })}
+          </Link>
+        </Button>
         <WhatsAppLink
-          href={orderWhatsappLink("ticket", waOrder, o.customer, o.tenant, now)}
+          href={orderWhatsappLink("ticket", waOrder, o.customer, o.tenant, now, track)}
           orderId={o.id}
           template="ticket"
           label={t("order.sendTicket")}
@@ -94,7 +123,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
         </summary>
         <div className="flex flex-wrap justify-center gap-4 border-t bg-muted/50 p-4">
           <div className="rounded-md shadow-sm ring-1 ring-border">
-            <CustomerTicket o={o} />
+            <CustomerTicket o={o} trackUrl={track} points={points?.points} />
           </div>
           <div className="rounded-md shadow-sm ring-1 ring-border">
             <WorkshopTicket o={o} />
@@ -119,13 +148,16 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
                   <Ltr className="text-lg font-bold">{i.code}</Ltr>
                   <GarmentIcon name={i.icon} className="size-5 text-primary" />
                   <span className="font-medium">{i.name}</span>
-                  <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
-                    <Swatch colour={i.colour} /> {t(`colours.${i.colour}`)}
-                  </span>
+                  {i.colour ? (
+                    <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                      <Swatch colour={i.colour} /> {t(`colours.${i.colour}`)}
+                    </span>
+                  ) : null}
                   <span className="text-sm text-muted-foreground">{i.serviceName}</span>
                   {mixed ? <Pill tone="info">{i.workshop}</Pill> : null}
                   {photoEdit && i.photos.length === 0 ? <ItemPhotos itemId={i.id} photos={[]} canEdit /> : null}
                   <span className="ms-auto flex items-center gap-2">
+                    {i.fromPack ? <Pill tone="info">{t("packs.covered")}</Pill> : null}
                     <Ltr className="text-sm">{money(i.price)}</Ltr>
                     <Pill tone={stageTone(i.stage, i.onHold)}>{i.onHold ? t("stages.ON_HOLD") : t(`stages.${i.stage}`)}</Pill>
                   </span>
@@ -163,7 +195,15 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
 
         <div className="grid gap-4">
           <Section title={t("order.customer")}>
-            <p className="font-semibold">{o.customer.name}</p>
+            <p className="font-semibold">
+              {can(user.role, "order.create") ? (
+                <Link href={`/customers/${o.customer.id}`} className="text-primary underline-offset-4 hover:underline">
+                  {o.customer.name}
+                </Link>
+              ) : (
+                o.customer.name
+              )}
+            </p>
             <Ltr className="text-muted-foreground">{o.customer.phone}</Ltr>
             <dl className="mt-3 grid grid-cols-2 gap-y-1 text-sm">
               <dt className="text-muted-foreground">{t("order.received")}</dt>
@@ -243,6 +283,11 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
               </ul>
             ) : null}
             {o.credit ? <Callout tone="warn" className="mt-3">{t("order.onCredit")}</Callout> : null}
+            {points ? (
+              <div className="mt-3">
+                <LoyaltyCard orderId={o.id} status={points} rewardPoints={loyalty.rewardPoints} reward={reward} canRedeem={can(user.role, "payment.take")} />
+              </div>
+            ) : null}
             {o.balanceM > 0 && !o.collectedAt && can(user.role, "payment.take") ? (
               <div className="mt-3 border-t pt-3">
                 <PaymentForm orderId={o.id} balanceM={o.balanceM} />
@@ -259,11 +304,21 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/or
                 </Callout>
                 <CollectPanel orderId={o.id} count={o.items.length} balanceM={o.balanceM} canCredit={can(user.role, "credit.grant")} onAccount={o.customer.isBusiness} />
                 <WhatsAppLink
-                  href={orderWhatsappLink("ready", waOrder, o.customer, o.tenant, now)}
+                  href={orderWhatsappLink("ready", waOrder, o.customer, o.tenant, now, track)}
                   orderId={o.id}
                   template="ready"
                   label={t("collect.notify")}
+                  className="attention"
                 />
+                {o.customer.familyPhone ? (
+                  <WhatsAppLink
+                    href={orderWhatsappLink("ready", waOrder, { ...o.customer, phone: o.customer.familyPhone }, o.tenant, now, track)}
+                    orderId={o.id}
+                    template="ready"
+                    label={t("customers.sendTo", { name: o.customer.familyName || t("customers.family") })}
+                    className="bg-good/80"
+                  />
+                ) : null}
               </div>
             ) : o.collectedAt ? (
               <Callout tone="neutral">

@@ -33,7 +33,10 @@
     "invoices": "Invoices",
     "supplies": "Supplies",
     "deliveries": "Deliveries",
-    "reminders": "Reminders"
+    "reminders": "Reminders",
+    "team": "Team",
+    "report": "Daily report",
+    "debts": "Debts"
   },
   "roles": {
     "OWNER": "Owner",
@@ -49,7 +52,14 @@
     "logout": "Sign out",
     "switchUser": "Switch user",
     "theme": "Light or dark theme",
-    "menu": "Menu"
+    "menu": "Menu",
+    "more": "More",
+    "soundOn": "Sounds: on",
+    "soundOff": "Sounds: off",
+    "searchPlaceholder": "Order, garment code or phone…",
+    "readyWaiting": "{count, plural, one {# ready order waiting for pickup} other {# ready orders waiting for pickup}}",
+    "quickSearch": "Jump to an order (Ctrl K)",
+    "onlinePickups": "{count, plural, one {# pickup booked online} other {# pickups booked online}}"
   },
   "auth": {
     "subtitle": "Sign in to start your shift",
@@ -68,7 +78,9 @@
     "errors": {
       "bad_credentials": "Wrong details. Try again.",
       "locked": "Too many attempts. Wait 5 minutes."
-    }
+    },
+    "customerLink": "Are you a customer? Go to the customer page",
+    "newDevice": "Staff PIN sign-in only appears on the shop's own devices. The owner signs in here once to set up a new device."
   },
   "stages": {
     "WAITING": "Waiting",
@@ -192,7 +204,7 @@
     "printWorkshop": "Workshop copy",
     "sendTicket": "Send on WhatsApp",
     "showTicket": "Show ticket",
-    "labelHint": "Write each garment's code on its tag, for example {code}.",
+    "labelHint": "Print a label for each garment (Labels button), or write its code on its tag, for example {code}.",
     "garments": "{count, plural, one {# garment} other {# garments}}",
     "intake": "At intake",
     "customer": "Customer",
@@ -218,7 +230,9 @@
     "remarks": "Remarks",
     "signature": "Customer signature (remarks accepted):",
     "noRemarks": "Inspected: no remarks",
-    "delivery": "Delivery"
+    "delivery": "Delivery",
+    "scanToTrack": "Scan to follow your order",
+    "fromPack": "{count, plural, one {# garment paid by your pack} other {# garments paid by your pack}}"
   },
   "print": {
     "hint": "80 mm receipt. Choose the receipt printer in the print dialog."
@@ -445,7 +459,21 @@
     "ofBilled": "of billed",
     "summary": "Period summary",
     "lowSupplies": "Low supplies:",
-    "transferCheque": "Transfer / cheque"
+    "transferCheque": "Transfer / cheque",
+    "drumCap": "{count}/{capacity} due today",
+    "drumDue": "{count} due today",
+    "heatmap": "Busiest hours",
+    "heatmapHint": "Orders received by weekday and hour over the last 8 weeks. Darker means busier.",
+    "goal": "Monthly goal",
+    "goalOf": "of the goal",
+    "greet": {
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}"
+    },
+    "hero": {
+      "live": "live"
+    }
   },
   "expenses": {
     "title": "Expenses",
@@ -470,7 +498,10 @@
       "categories": "Expense categories",
       "messages": "Messages",
       "workshops": "Workshops",
-      "backups": "Backups"
+      "backups": "Backups",
+      "bonus": "Team bonus",
+      "loyalty": "Loyalty",
+      "packs": "Packs"
     },
     "shopName": "Shop name",
     "phone": "Phone",
@@ -505,6 +536,7 @@
     "sharesError": "Shares must add up to 1.",
     "sortOrder": "Order",
     "priceHint": "Changing a price never changes existing orders. Leave empty if the service is not offered.",
+    "online": "Shown to customers",
     "multiplier": "Price multiplier",
     "addCategory": "New category",
     "placeholders": "Placeholders: '{name} {order} {count} {shop} {due} {total} {paid} {balance} {days} {hours} {phone}'",
@@ -543,15 +575,56 @@
       "cancel": "Cancel",
       "restored": "Backup restored.",
       "copyOn": "An extra copy is also saved to: {path}",
-      "copyOff": "No extra copy yet. Set a folder on a USB drive or a cloud-synced folder (BACKUP_COPY_DIR in the .env file) so one disk failure cannot lose everything.",
-      "copyFailed": "Backup saved, but the extra copy failed. Check the folder."
+      "copyOff": "No cloud copy yet. Sign in to OneDrive or Google Drive on this computer and set BACKUP_COPY_DIR in the .env file to a folder inside it: every backup is then copied there and uploaded.",
+      "copyFailed": "Backup saved, but the extra copy failed. Check the folder.",
+      "missing": "{count, plural, one {# backup is not copied yet.} other {# backups are not copied yet.}}",
+      "allCopied": "Every backup is copied.",
+      "syncNow": "Copy missing backups",
+      "synced": "{count, plural, one {# backup copied.} other {# backups copied.}}",
+      "inCopy": "Copied to the extra folder"
     },
     "taxId": "Shop tax ID (matricule fiscal)",
     "taxIdHint": "Printed on invoices.",
     "deliveryFee": "Delivery price (per trip)",
     "deliveryFeeHint": "Added to the order total for each trip: pickup or return. 0 = free.",
     "dailyCapacity": "Daily capacity (garments)",
-    "dailyCapacityHint": "If the garments due on one day go above this number, reception sees a warning. 0 = no limit."
+    "dailyCapacityHint": "If the garments due on one day go above this number, reception sees a warning. 0 = no limit.",
+    "monthlyGoal": "Monthly revenue goal (TND)",
+    "monthlyGoalHint": "Shown as a ring on the dashboard. 0 = no goal.",
+    "bonus": {
+      "hint": "Points come from work the app already records. Undone moves don't count, and the owner is not in the game.",
+      "pointsFor": "Points for each…",
+      "prizeTitle": "Prize",
+      "prize": "Prize for the winner (TND)",
+      "period": "Game length",
+      "week": "Weekly (Monday to Sunday)",
+      "month": "Monthly",
+      "visibleToStaff": "Staff can see the leaderboard (points only)"
+    },
+    "loyalty": {
+      "hint": "Customers earn points on what they pay (business clients are left out). At the counter, a reward turns points into a discount on an unpaid order.",
+      "enabled": "Loyalty points are on",
+      "perDinar": "Points per dinar paid",
+      "rewardPoints": "Points for one reward",
+      "rewardValue": "Reward value (discount)",
+      "example": "Example: a 10 DT order earns {points} points; {reward} points give a {value} discount."
+    },
+    "packs": {
+      "hint": "Sell garments in advance: for example 20 shirts for a fixed price, or a monthly subscription (valid 30 days). At reception, the garments a pack covers cost nothing; only the express surcharge is charged.",
+      "add": "Add a pack",
+      "edit": "Edit the pack",
+      "empty": "No packs yet.",
+      "price": "Price",
+      "quota": "Garments",
+      "validDays": "Valid (days)",
+      "covers": "Covers",
+      "sold": "Sold",
+      "termsHint": "Each garment on an order uses one (a suit counts once). 0 days = never expires. A pack already sold keeps the terms it was sold with.",
+      "garments": "Garments it covers",
+      "services": "Services it covers",
+      "noneMeansAll": "none chosen = all",
+      "active": "On sale"
+    }
   },
   "errors": {
     "unauthorized": "Your session ended. Sign in again.",
@@ -613,7 +686,16 @@
     "delivery_fee_paid": "The delivery price is already paid, so it cannot be cancelled.",
     "photo_too_big": "The photo is too large.",
     "photo_invalid": "That photo could not be used.",
-    "photo_limit": "At most 4 photos per garment."
+    "photo_limit": "At most 4 photos per garment.",
+    "already_awarded": "This person already got a bonus for this period.",
+    "loyalty_off": "Loyalty points are not available for this customer.",
+    "not_enough_points": "Not enough points for a reward yet.",
+    "nothing_to_pay": "Nothing is left to pay on this order.",
+    "backup_copy_failed": "Copying the backups failed. Check that the folder exists and is writable.",
+    "pack_in_use": "This pack has already been used or cancelled.",
+    "pickup_pending": "You already have a pickup request waiting. Cancel it first to make a new one.",
+    "space_not_found": "We could not find this phone with this ticket number. Check both, or call the shop.",
+    "too_many_tries": "Too many tries. Wait a few minutes, or call the shop."
   },
   "stock": {
     "title": "Stock summary",
@@ -678,7 +760,13 @@
     "address": "Address",
     "terms": "Business terms",
     "history": "Order history",
-    "newOrder": "New order"
+    "newOrder": "New order",
+    "family": "Family contact",
+    "familyHint": "Optional. A son or daughter who helps: they can get the same WhatsApp messages and the customer page link.",
+    "familyName": "Their name",
+    "familyPhone": "Their phone",
+    "familyShort": "{name}:",
+    "sendTo": "Send to {name}"
   },
   "invoices": {
     "title": "Invoices",
@@ -815,7 +903,25 @@
     "returnSwitch": "Bring the clothes back to the customer",
     "fromPickup": "This order comes from a pickup. Its price ({fee}) is added to the total.",
     "customerPickup": "Request a pickup",
-    "missingAddress": "The delivery address is required."
+    "missingAddress": "The delivery address is required.",
+    "online": "Booked online",
+    "toPick": "To pick up",
+    "slot": {
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening"
+    },
+    "weekly": "Every week",
+    "noList": "No list: count the clothes with the customer at the door.",
+    "countTitle": "Count the clothes with {name}",
+    "countHint": "Make the numbers match what you take. The ticket is made when you confirm, and the customer can follow it at once.",
+    "confirmCount": "Make the ticket ({count, plural, one {# piece} other {# pieces}})",
+    "countAtShop": "Count at the shop instead",
+    "ticketMade": "Ticket #{number} is made",
+    "ticketSend": "Send it to {name} on WhatsApp: they get the ticket and the link to follow their clothes.",
+    "sendWa": "Send on WhatsApp",
+    "sendFamily": "Send to {name}",
+    "close": "Done"
   },
   "photos": {
     "title": "Photos of the garment",
@@ -824,7 +930,8 @@
     "someFailed": "{count} photo(s) could not be saved. Add them from the order page."
   },
   "capacity": {
-    "warning": "Busy day: {count} garments are already due that day and this order adds {adds}. Daily capacity is {capacity}."
+    "warning": "Busy day: {count} garments are already due that day and this order adds {adds}. Daily capacity is {capacity}.",
+    "gauge": "Booked for that day"
   },
   "install": {
     "button": "Install the app",
@@ -851,5 +958,360 @@
       "reminder": "Send pickup reminder",
       "payment": "Send payment reminder"
     }
+  },
+  "team": {
+    "title": "Team",
+    "period": "Period",
+    "periods": {
+      "week": {
+        "now": "This week",
+        "last": "Last week"
+      },
+      "month": {
+        "now": "This month",
+        "last": "Last month"
+      }
+    },
+    "rules": "Game rules",
+    "race": "Who's the most active?",
+    "prize": "Prize:",
+    "podium": "Podium",
+    "pts": "pts",
+    "placeN": "Place {place}",
+    "lanes": "The race",
+    "you": "You",
+    "noActivity": "No work recorded in this period yet.",
+    "noPlayers": "No staff in the game yet.",
+    "awarded": "Bonus given to {name}",
+    "awardTo": "Give {name} the bonus",
+    "awardHint": "{points} points this period. The bonus is recorded in the history; pay it as usual.",
+    "amount": "Amount (TND)",
+    "note": "Note (optional)",
+    "confirmAward": "Record the bonus",
+    "breakdown": "Who did what",
+    "player": "Staff",
+    "actions": {
+      "move": "Garments moved",
+      "order": "Orders taken",
+      "collect": "Orders handed over",
+      "delivery": "Deliveries done",
+      "payment": "Payments taken",
+      "message": "Messages sent"
+    },
+    "feed": "Latest activity",
+    "did": {
+      "move": "moved",
+      "order": "took order",
+      "collect": "handed over",
+      "delivery": "finished a delivery",
+      "payment": "took a payment",
+      "message": "sent a message"
+    },
+    "history": "Bonuses given",
+    "noHistory": "No bonus given yet."
+  },
+  "track": {
+    "hello": "Hello {name}",
+    "order": "Order",
+    "state": {
+      "progress": "We're working on it",
+      "ready": "Ready to collect!",
+      "hold": "Waiting on a check",
+      "collected": "Collected, thank you"
+    },
+    "stateHint": {
+      "progress": "Your clothes are moving through the cycle. This page updates when you reload it.",
+      "ready": "Come by during opening hours. Bring your ticket or give your order number.",
+      "hold": "One piece needs a closer look. The shop will contact you if anything is needed.",
+      "collected": "This order has been handed over. See you next time."
+    },
+    "progress": "Progress",
+    "due": "Expected",
+    "pieces": "{count, plural, one {# piece} other {# pieces}}",
+    "call": "Call the shop",
+    "waText": "Hello, about my order #{order}",
+    "footer": "Private link for this order only. Prices are not shown here.",
+    "ticket": "Your ticket",
+    "ticketHint": "Show this code at the counter: we find your clothes straight away."
+  },
+  "loyalty": {
+    "title": "Loyalty points",
+    "pts": "pts",
+    "ready": "{count, plural, one {A reward is ready to use} other {# rewards are ready to use}}",
+    "toNext": "{count, plural, one {# more point to the next reward} other {# more points to the next reward}}",
+    "redeem": "Use a reward: −{amount} ({points} pts)",
+    "redeemed": "Reward used: −{amount} on this order.",
+    "ticket": "Your loyalty points: {points}",
+    "yourPoints": "You have {points} loyalty points"
+  },
+  "debts": {
+    "title": "Debts",
+    "view": "Which unpaid orders",
+    "collected": "Handed over unpaid",
+    "allUnpaid": "All unpaid",
+    "hint": "Garments that left the shop without full payment. Business clients are not here: they pay by invoice.",
+    "hintAll": "Every unpaid order, including those still in the shop (they usually pay at pickup).",
+    "total": "Total owed",
+    "customers": "Customers",
+    "over30": "Owed for over 30 days",
+    "oldest": "Oldest debt",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "list": "Who owes · {count}",
+    "none": "Nobody owes anything. 🎉",
+    "remind": "Remind",
+    "waText": "Hello {name}, this is {shop}. A friendly reminder: {amount} {currency} is still due on your order(s) {orders}. You can pay on your next visit. Thank you!",
+    "dayUnit": "{count, plural, one {day} other {days}}"
+  },
+  "report": {
+    "title": "Daily report",
+    "prev": "Previous day",
+    "next": "Next day",
+    "date": "Day",
+    "show": "Show",
+    "send": "Send on WhatsApp",
+    "print": "Print",
+    "sofar": "so far today",
+    "moneyIn": "Money in",
+    "expenses": "Expenses",
+    "net": "Net (in − expenses)",
+    "unpaidOut": "Handed over unpaid",
+    "orders": "{count, plural, one {# order} other {# orders}}",
+    "activity": "Activity",
+    "received": "Orders received",
+    "pieces": "{count, plural, one {# piece} other {# pieces}}",
+    "billed": "Billed",
+    "handed": "Orders handed over",
+    "readyNow": "Ready, waiting now",
+    "lateNow": "Late now",
+    "best": "Most active",
+    "total": "Total",
+    "register": "Cash register",
+    "noRegister": "The register was not opened or closed this day.",
+    "opened": "Opened by {name} · {at}",
+    "diff": "Difference",
+    "stillOpen": "Still open",
+    "opening": "Opening",
+    "expected": "Expected",
+    "counted": "Counted",
+    "noExpenses": "No expenses this day.",
+    "waTitle": "{shop} · report for {date}"
+  },
+  "labels": {
+    "hint": "{count, plural, one {# label} other {# labels}}. Pin each one to its garment and cut along the dashed lines.",
+    "due": "due",
+    "piece": "piece {n} of {total}",
+    "print": "Labels ({count})"
+  },
+  "scan": {
+    "camera": "Scan with the camera",
+    "noCamera": "The camera could not be opened. Allow camera access for this site, or type the code.",
+    "aim": "Point at the label's QR code"
+  },
+  "packs": {
+    "title": "Prepaid packs",
+    "sell": "Sell a pack",
+    "sellFor": "Sell and take {price}",
+    "sold": "Pack sold: {name}",
+    "noPlans": "No packs to sell yet. The owner adds them in Settings › Packs.",
+    "choose": "Choose a pack",
+    "terms": "{count, plural, one {# garment} other {# garments}} · {days, plural, =0 {never expires} one {valid # day} other {valid # days}}",
+    "left": "{left} of {quota} left",
+    "state": {
+      "expired": "Expired",
+      "usedUp": "All used",
+      "cancelled": "Cancelled"
+    },
+    "bought": "Bought {date}",
+    "until": "Valid until {date}",
+    "noExpiry": "No end date",
+    "cancel": "Cancel and refund",
+    "cancelHint": "Only for a pack sold by mistake that no garment has used. The money goes back to the customer in the same way it was paid.",
+    "cancelConfirm": "Cancel the pack",
+    "cancelled": "Pack cancelled and refunded.",
+    "covered": "Pack",
+    "thisOrder": "{count, plural, one {# garment on this order} other {# garments on this order}}",
+    "use": "Use the pack on this order",
+    "none": "No pack yet.",
+    "all": "All",
+    "yourPack": "Your pack “{name}”: {left} of {quota} garments left",
+    "renewTitle": "Packs to renew",
+    "sendRenew": "Send a renewal message",
+    "waRenew": "Hello {name}, your pack “{pack}” at {shop}: {left} garments left, valid until {date}. You can renew it on your next visit."
+  },
+  "portal": {
+    "title": "My laundry",
+    "hello": "Hello {name}",
+    "tabs": {
+      "orders": "Orders",
+      "pickup": "Pickup",
+      "me": "Account"
+    },
+    "summary": {
+      "progress": "{count, plural, one {# order in progress} other {# orders in progress}}",
+      "ready": "{count, plural, one {# order ready to collect} other {# orders ready to collect}}",
+      "none": "Nothing in progress right now."
+    },
+    "orders": {
+      "active": "In progress",
+      "past": "Past orders",
+      "empty": "No orders yet",
+      "emptyHint": "Book a pickup or drop your clothes at the shop.",
+      "number": "Order #{number}",
+      "due": "Expected {date}",
+      "readySince": "Ready since {date}",
+      "collected": "Collected {date}",
+      "pieces": "{count, plural, one {# piece} other {# pieces}}",
+      "toPay": "To pay",
+      "paid": "Paid",
+      "total": "Total",
+      "details": "Details",
+      "hide": "Hide",
+      "open": "Tracking page"
+    },
+    "pickup": {
+      "title": "Book a pickup",
+      "hint": "Choose what we pick up at your door. We wash, iron and bring it back.",
+      "step1": "What to pick up",
+      "step2": "When and where",
+      "service": "Service",
+      "from": "{price} DT",
+      "less": "One less {name}",
+      "more": "One more {name}",
+      "basket": "{count, plural, one {# piece} other {# pieces}}",
+      "estimate": "About {amount} DT",
+      "estimateHint": "An estimate: the shop confirms the price when it checks your clothes. Your pack is applied there.",
+      "next": "Continue",
+      "back": "Back",
+      "address": "Address",
+      "addressPh": "Street, number, area",
+      "day": "Day",
+      "today": "Today",
+      "tomorrow": "Tomorrow",
+      "time": "Time",
+      "slot": {
+        "morning": "Morning",
+        "afternoon": "Afternoon",
+        "evening": "Evening"
+      },
+      "note": "Note for the driver (optional)",
+      "notePh": "Floor, door code, call before coming…",
+      "fee": "Pickup trip",
+      "free": "Free",
+      "clothes": "Clothes",
+      "send": "Request the pickup",
+      "sent": "Pickup requested. The shop will call to confirm.",
+      "pending": "Pickup requested",
+      "pendingHint": "{date} · {slot}. The driver calls before coming.",
+      "cancel": "Cancel the request",
+      "cancelled": "Request cancelled.",
+      "noPrices": "The shop has not put its prices online yet. Call or message us to book a pickup.",
+      "pick": "Choose at least one piece.",
+      "total": "Estimated total"
+    },
+    "trips": {
+      "title": "Coming up",
+      "PICKUP": "Pickup at your door",
+      "RETURN": "Delivery of order #{number}",
+      "WEEKLY": "Weekly pickup at your door"
+    },
+    "me": {
+      "packs": "My packs",
+      "shop": "The shop",
+      "map": "Open in Maps",
+      "whatsapp": "WhatsApp",
+      "waText": "Hello, this is {name}",
+      "private": "This page is yours: do not share its link.",
+      "weekly": "Every {day}, {slot}: we come to your door.",
+      "notMe": "Not you? Leave this page on this phone"
+    },
+    "staff": {
+      "title": "Customer page",
+      "hint": "A private page on the customer's phone: they follow their orders and book pickups.",
+      "send": "Send by WhatsApp",
+      "copy": "Copy link",
+      "copied": "Link copied.",
+      "reset": "New link",
+      "resetHint": "The old link stops working. Use it if the link was shared by mistake.",
+      "resetDone": "New link created. Send it to the customer.",
+      "waText": "Hello {name}, here is your personal page at {shop}. Follow your orders and book a pickup from your phone: {url}",
+      "create": "Create the link",
+      "waFamily": "Hello {family}, here is the personal page of {name} at {shop}. You can follow their orders and book a pickup for them: {url}"
+    },
+    "quick": {
+      "button": "Come pick up my clothes",
+      "choose": "Or choose the clothes myself",
+      "confirmTitle": "Should the driver come?",
+      "confirmText": "Tomorrow, {date}, in the morning, at: {address}. The driver calls before coming and counts the clothes with you.",
+      "yes": "Yes, come",
+      "no": "No",
+      "sent": "Done! The driver comes tomorrow morning."
+    }
+  },
+  "weekly": {
+    "title": "Weekly pickup",
+    "hint": "For customers who won't book themselves: the driver comes every week on the same day. The trip appears on Deliveries by itself.",
+    "setUp": "Set up a weekly pickup",
+    "active": "Every {day}, {slot}",
+    "day": "Day",
+    "time": "Time",
+    "address": "Address",
+    "save": "Save the weekly pickup",
+    "stop": "Stop",
+    "saved": "Weekly pickup saved. This week's trip is on Deliveries.",
+    "stopped": "Weekly pickup stopped."
+  },
+  "client": {
+    "tagline": "Laundry & dry cleaning",
+    "hero": "Clean clothes, without leaving home",
+    "heroSub": "We pick up at your door, wash, iron and bring everything back. Follow each step from your phone.",
+    "phone": "Phone number",
+    "prices": "Our prices",
+    "waText": "Hello, I have a question",
+    "pickup": {
+      "name": "Your name",
+      "who": "Who are you?",
+      "whoHint": "We call you on this number before coming.",
+      "where": "Where should the driver come?",
+      "whereHint": "Write it as you would tell a taxi driver.",
+      "when": "When should the driver come?",
+      "what": "Which clothes?",
+      "whatHint": "You can skip this step: the driver counts your clothes with you at the door.",
+      "skip": "Skip, the driver will count",
+      "continueWith": "Continue with {count, plural, one {# piece} other {# pieces}}",
+      "check": "Check and send",
+      "checkHint": "Is everything right? Tap Change to fix anything.",
+      "change": "Change",
+      "noList": "The driver counts them with you",
+      "send": "Ask the driver to come",
+      "thanks": "Thank you!",
+      "thanksHint": "Your request is with the shop. We will call you to confirm."
+    },
+    "space": {
+      "ticket": "Ticket number",
+      "ticketHint": "It is printed at the top of your paper ticket.",
+      "title": "Where is my order?",
+      "hint": "Type your phone number and the number on one of your tickets.",
+      "show": "Show my orders",
+      "noTicket": "No ticket at hand? Call the shop."
+    },
+    "question": "What would you like to do?",
+    "go": {
+      "pickup": {
+        "title": "Ask the driver to come",
+        "text": "We take your clothes at your door and bring them back clean."
+      },
+      "space": {
+        "title": "Where is my order?",
+        "text": "See if your clothes are ready."
+      },
+      "prices": {
+        "title": "See our prices",
+        "text": "The price of each piece."
+      }
+    },
+    "talk": "Prefer to talk to someone? Call us, we are happy to help.",
+    "back": "Back",
+    "step": "Step {n} of {total}",
+    "start": "Back to the start"
   }
 }

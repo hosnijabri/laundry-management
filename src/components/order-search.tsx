@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Ltr, Pill, statusTone } from "@/components/bits";
 import { fmtDate } from "@/lib/format";
+import { CameraScan } from "@/components/camera-scan";
 
 type Hit = {
   id: string;
@@ -64,6 +65,12 @@ export function OrderSearch({ target }: { target: "reception" | "workshop" }) {
           className="h-14 flex-1 text-center text-2xl tnum"
           value={q}
           onChange={(e) => setQ(e.target.value)}
+        />
+        <CameraScan
+          onCode={(code) => {
+            setQ(code);
+            search.mutate(code);
+          }}
         />
         <Button type="submit" className="h-14 px-5 text-base" disabled={search.isPending}>
           <Search /> {t("search.open")}

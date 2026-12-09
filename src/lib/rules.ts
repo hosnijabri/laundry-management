@@ -111,11 +111,15 @@ export function fillTemplate(tpl: string, vars: Record<string, string | number>)
 export type SearchQuery =
   | { kind: "garment"; code: string; orderNumber: number }
   | { kind: "order"; orderNumber: number; raw: string }
+  | { kind: "track"; token: string }
   | { kind: "phone"; phone: string }
   | { kind: "none" };
 
-/** Rule 11: `1001-3`/`1001-03` → garment, `1001` → order (or paper ticket), 8+ digits → phone. */
+/** Rule 11: `1001-3`/`1001-03` → garment, `1001` → order (or paper ticket), 8+ digits → phone, a tracking link → its order. */
 export function parseSearch(q: string): SearchQuery {
+  // The ticket's QR (paper or on the customer's phone) holds the tracking link.
+  const tr = /\/t\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(q);
+  if (tr) return { kind: "track", token: tr[1].toLowerCase() };
   const s = q.trim().replace(/\s+/g, "");
   const g = /^(\d{1,7})[-/.](\d{1,3})$/.exec(s);
   if (g) {

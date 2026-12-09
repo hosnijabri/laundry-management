@@ -20,11 +20,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Callout, Ltr, Pill, Section, Swatch, stageTone } from "@/components/bits";
+import { Steam } from "@/components/motion/steam";
 import { Chip } from "@/components/chip";
 import { GarmentIcon } from "@/components/garment-icon";
 import { WhatsAppLink } from "@/components/order-actions";
 import { useStation } from "@/components/station";
 import { addNote, markReady, moveItems, reportIssue, resolveIssue, undoMoves } from "@/actions/workshop";
+import { celebrate, tap } from "@/lib/feedback";
 import { canMarkReady, nextStage, normalizeRackSlot, prevStage, type Stage } from "@/lib/rules";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -87,6 +89,8 @@ export function Workbench({
   const [issueFor, setIssueFor] = useState<WorkbenchItem | null>(null);
   const [resolveFor, setResolveFor] = useState<WorkbenchItem | null>(null);
   const [readyOpen, setReadyOpen] = useState(false);
+  // Garments just sent on: they slide toward the next stage while the server saves.
+  const [flying, setFlying] = useState<string[]>([]);
 
   const finished = !!order.readyAt || !!order.collectedAt;
   const atQc = order.items.filter((i) => i.stage === "QC").length;
@@ -102,8 +106,11 @@ export function Workbench({
   }
 
   function move(itemIds: string[], to: Stage) {
+    tap();
+    setFlying(itemIds);
     start(async () => {
       const res = await moveItems({ itemIds, to, device: station === "ALL" ? undefined : station });
+      setFlying([]);
       if (!res.ok) return void toast.error(t(`errors.${res.error}`));
       router.refresh();
       toast(t("workshop.moved", { count: itemIds.length, stage: t(`stages.${to}`) }), {
@@ -151,7 +158,12 @@ export function Workbench({
       <div className="flex flex-wrap gap-2">
         <Pill>{t("workshop.due", { date: fmtDate(order.dueAt, locale) })}</Pill>
         {order.express ? <Pill tone="warn">{t("common.express")}</Pill> : null}
-        {order.late ? <Pill tone="bad">{t("common.late")}</Pill> : null}
+        {order.late ? (
+          <span className="relative">
+            <Steam />
+            <Pill tone="bad">{t("common.late")}</Pill>
+          </span>
+        ) : null}
         <Pill tone="info">{t("workshop.progress", { n: atQc + order.items.filter((i) => i.stage === "READY" || i.stage === "COLLECTED").length, total: order.items.length })}</Pill>
         {order.readyAt ? (
           <Pill tone="good">
@@ -190,7 +202,7 @@ export function Workbench({
       {waitingOn ? <Callout tone="info">{t("workshop.waitingOther", { workshop: waitingOn })}</Callout> : null}
       {!finished && order.items.some((i) => i.onHold) ? <Callout tone="bad">{t("workshop.holdBlocksReady")}</Callout> : null}
       {readyLink ? (
-        <WhatsAppLink href={readyLink} orderId={order.id} template="ready" label={t("collect.notify")} className="h-14 text-base" />
+        <WhatsAppLink href={readyLink} orderId={order.id} template="ready" label={t("collect.notify")} className="attention h-14 text-base" />
       ) : null}
 
       <ul className="grid gap-3">
@@ -200,18 +212,26 @@ export function Workbench({
           return (
             <li
               key={i.id}
-              className={cn("grid gap-2 rounded-2xl border border-border/70 bg-card p-3 shadow-card", highlight === i.id && "ring-3 ring-primary", !i.mine && "bg-muted/50")}
+              className={cn(
+                "grid gap-2 rounded-2xl border border-border/70 bg-card p-3 shadow-card",
+                highlight === i.id && "ring-3 ring-primary",
+                !i.mine && "bg-muted/50",
+                flying.includes(i.id) && "advance",
+              )}
             >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <Ltr className="text-2xl font-bold">{i.code}</Ltr>
                 <GarmentIcon name={i.icon} className="size-6 text-primary" />
                 <span className="font-semibold">{i.name}</span>
-                <span className="inline-flex items-center gap-1 text-sm">
-                  <Swatch colour={i.colour} className="size-5" /> {t(`colours.${i.colour}`)}
-                </span>
+                {i.colour ? (
+                  <span className="inline-flex items-center gap-1 text-sm">
+                    <Swatch colour={i.colour} className="size-5" /> {t(`colours.${i.colour}`)}
+                  </span>
+                ) : null}
                 <span className="text-sm text-muted-foreground">{i.serviceName}</span>
                 {mixed ? <Pill tone={i.mine ? "info" : "neutral"}>{i.workshop}</Pill> : null}
-                <Pill tone={stageTone(i.stage, i.onHold)} className="ms-auto">
+                {/* Re-keyed by stage so the new stage pops in after a move. */}
+                <Pill key={`${i.stage}-${i.onHold}`} tone={stageTone(i.stage, i.onHold)} className="pop ms-auto">
                   {i.onHold ? t("stages.ON_HOLD") : t(`stages.${i.stage}`)}
                 </Pill>
               </div>
@@ -295,6 +315,7 @@ export function Workbench({
       </Section>
 
       <ReadyDialog open={readyOpen} onOpenChange={setReadyOpen} order={order} onDone={(eventIds) => {
+        celebrate("ready");
         router.refresh();
         toast(t("workshop.readyDone"), {
           duration: 10_000,

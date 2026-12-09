@@ -35,8 +35,8 @@ function recordFailure(key: string) {
 }
 
 const passwordSchema = z.object({ email: z.email().max(200), password: z.string().min(1).max(200) });
-// Owner and managers sign in with a password only: a 4-digit PIN is too weak for the accounts that can change prices, staff and backups.
-export const PIN_LOGIN_ROLES = ["RECEPTION", "WORKER", "DRIVER"] as const;
+// The owner may also sign in with a PIN (shop's choice); managers use a password only. PIN sessions idle-lock and 5 wrong PINs lock the user.
+export const PIN_LOGIN_ROLES = ["OWNER", "RECEPTION", "WORKER", "DRIVER"] as const;
 const pinSchema = z.object({ userId: z.uuid(), pin: z.string().regex(/^\d{4}$/) });
 
 export const { handlers, auth, signIn, signOut } = NextAuth({

@@ -52,6 +52,7 @@ export async function loadOrder(db: TenantDb, id: string, locale: string) {
       setGroup: it.setGroup,
       photos: it.photos.map((p) => p.id),
       price: it.priceSnapshot.toString(),
+      fromPack: it.customerPackId !== null,
       openIssue: open
         ? { id: open.id, type: open.type, note: open.note, by: open.createdBy.name, at: open.createdAt }
         : null,
@@ -60,6 +61,7 @@ export async function loadOrder(db: TenantDb, id: string, locale: string) {
   return {
     id: o.id,
     orderNumber: o.orderNumber,
+    trackToken: o.trackToken,
     paperTicketNo: o.paperTicketNo,
     status: o.status,
     receivedAt: o.receivedAt,
@@ -85,7 +87,16 @@ export async function loadOrder(db: TenantDb, id: string, locale: string) {
     })),
     createdBy: o.createdBy.name,
     collectedBy: o.collectedBy?.name ?? null,
-    customer: { id: o.customer.id, name: o.customer.name, phone: o.customer.phone, address: o.customer.address, locale: o.customer.locale, isBusiness: o.customer.isBusiness },
+    customer: {
+      id: o.customer.id,
+      name: o.customer.name,
+      phone: o.customer.phone,
+      address: o.customer.address,
+      locale: o.customer.locale,
+      isBusiness: o.customer.isBusiness,
+      familyName: o.customer.familyName,
+      familyPhone: o.customer.familyPhone,
+    },
     tenant: {
       name: o.tenant.name,
       deliveryFee: o.tenant.deliveryFee.toString(),
@@ -99,6 +110,8 @@ export async function loadOrder(db: TenantDb, id: string, locale: string) {
     payments: o.payments.map((p) => ({ id: p.id, amount: p.amount.toString(), method: p.method, at: p.createdAt, by: p.user.name })),
     notes: o.notes.map((n) => ({ id: n.id, body: n.body, at: n.createdAt, by: n.user.name, itemId: n.orderItemId })),
     items,
+    /** Garments a prepaid pack paid for (a suit's pieces count once). */
+    packGarments: new Set(o.items.filter((i) => i.customerPackId).map((i) => i.setGroup ?? i.id)).size,
   };
 }
 

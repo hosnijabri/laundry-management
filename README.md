@@ -1,4 +1,4 @@
-# Blanchisserie — staff app & owner dashboard (Phase 1)
+# Laundry Manager — staff app & owner dashboard (Phase 1)
 
 ![Laundry management app](docs/cover.jpg)
 
@@ -35,7 +35,7 @@ npm 11 blocks dependency install scripts by default. If `prisma` complains about
 
 | Who | How | Lands on |
 | --- | --- | --- |
-| Yasmine (owner) | email `owner@example.com`, password `Demo-Owner-2026!` (PIN `9999`) | Dashboard |
+| Nour (owner) | email `owner@example.com`, password `Demo-Owner-2026!` (PIN `9999`) | Dashboard |
 | Sami (reception) | Staff tab → Sami → PIN `1111` | New order |
 | Mouna (main laundry) | Staff tab → Mouna → PIN `2222` | Workshop |
 | Hichem (main laundry) | Staff tab → Hichem → PIN `3333` | Workshop |

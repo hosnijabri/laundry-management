@@ -14,7 +14,7 @@ const plex = IBM_Plex_Sans_Arabic({
 });
 
 export const metadata: Metadata = {
-  title: { default: "Blanchisserie", template: "%s · Blanchisserie" },
+  title: { default: "Laundry Manager", template: "%s · Laundry Manager" },
   description: "Reception, workshop and owner dashboard for the laundry.",
   icons: { apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Laundry", statusBarStyle: "default" },

@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, Check, ChevronDown, Pencil, Plus, Search, StickyNote, UserRound, X } from "lucide-react";
+import { Camera, Check, ChevronDown, Package, Pencil, Plus, Search, ShoppingBasket, StickyNote, UserRound, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,6 +32,11 @@ import {
 import { fromLocalInput, toLocalInput } from "@/lib/format";
 import { businessDiscount } from "@/lib/invoice";
 import { cn } from "@/lib/utils";
+import { celebrate } from "@/lib/feedback";
+import { assignPacks, coveredPriceMillimes, packLeft, type FoundPack } from "@/lib/packs";
+import { SellPackDialog, type PlanOption } from "@/components/pack-dialogs";
+import { nameOf } from "@/i18n/config";
+import { fmtDate } from "@/lib/format";
 
 export type Catalogue = {
   services: { id: string; code: string; name: string; multiplier: number }[];
@@ -60,6 +65,8 @@ export type FoundCustomer = {
   discountPercent: number;
   address?: string;
   orders: { orderNumber: number; rackSlot: string | null }[];
+  /** Prepaid packs the customer can still use. */
+  packs?: FoundPack[];
 };
 type Customer = { kind: "existing"; c: FoundCustomer } | { kind: "new"; name: string; phone: string };
 
@@ -74,6 +81,8 @@ export function NewOrderForm({
   deliveryFeeM,
   pickup = null,
   today,
+  plans = [],
+  initialLines = [],
 }: {
   catalogue: Catalogue;
   canOverride: boolean;
@@ -82,13 +91,23 @@ export function NewOrderForm({
   /** A finished pickup this order comes from. */
   pickup?: { id: string; feeM: number } | null;
   today: string;
+  /** Packs reception can sell on the spot. */
+  plans?: PlanOption[];
+  /** Clothes the customer listed when booking the pickup online: one line per garment. */
+  initialLines?: { garmentTypeId: string; serviceId: string }[];
 }) {
   const t = useTranslations();
+  const locale = useLocale();
   const router = useRouter();
   const [pending, start] = useTransition();
 
   const [customer, setCustomer] = useState<Customer | null>(initialCustomer ? { kind: "existing", c: initialCustomer } : null);
-  const [lines, setLines] = useState<Line[]>([]);
+  const [lines, setLines] = useState<Line[]>(() =>
+    initialLines
+      // Keep only what the shop still sells, so every line has a price.
+      .filter((l) => catalogue.garments.find((g) => g.id === l.garmentTypeId)?.prices[l.serviceId] !== undefined)
+      .map((l) => ({ key: nextKey++, ...l, colour: "", conditions: [], instructions: [], note: "", showNote: false, priceOverride: null, photos: [] })),
+  );
   // The line whose details are open in the dialog.
   const [openKey, setOpenKey] = useState<number | null>(null);
   const [express, setExpress] = useState(false);
@@ -103,16 +122,30 @@ export function NewOrderForm({
   const [back, setBack] = useState(false);
   const [backAddr, setBackAddr] = useState<string | null>(null);
   const [backDate, setBackDate] = useState<string | null>(null);
+  const [usePacks, setUsePacks] = useState(true);
   const listEnd = useRef<HTMLDivElement>(null);
 
   const svc = (id: string) => catalogue.services.find((s) => s.id === id)!;
   const gt = (id: string) => catalogue.garments.find((g) => g.id === id)!;
   const defaultService = catalogue.services[0];
 
+  // Which pack pays for each line: the same rule the server applies when saving (lib/packs.ts).
+  const packs = customer?.kind === "existing" ? (customer.c.packs ?? []) : [];
+  const coveredBy = usePacks
+    ? assignPacks(
+        packs,
+        lines.map((l) => ({ garmentTypeId: l.garmentTypeId, serviceId: l.serviceId, priced: l.priceOverride !== null })),
+      )
+    : lines.map(() => null);
+  const packOf = new Map(lines.map((l, i) => [l.key, coveredBy[i]]));
+
   function linePrice(l: Line): number {
     if (l.priceOverride !== null && /^\d+(\.\d{1,3})?$/.test(l.priceOverride)) return toMillimes(l.priceOverride);
     const base = gt(l.garmentTypeId).prices[l.serviceId];
-    return base === undefined ? NaN : itemPriceMillimes(base, svc(l.serviceId).multiplier, express);
+    if (base === undefined) return NaN;
+    return packOf.get(l.key)
+      ? coveredPriceMillimes(base, svc(l.serviceId).multiplier, express)
+      : itemPriceMillimes(base, svc(l.serviceId).multiplier, express);
   }
 
   const subtotal = lines.reduce((a, l) => a + (linePrice(l) || 0), 0);
@@ -179,6 +212,7 @@ export function NewOrderForm({
       inspected,
       discount: discountM > 0 ? discount : undefined,
       managerPin: needsPin ? managerPin : undefined,
+      usePacks: coveredBy.some(Boolean) || undefined,
       delivery:
         back || pickup ? { pickupId: pickup?.id, returnTo: back ? { address: addrValue.trim(), date: dateValue } : undefined } : undefined,
     };
@@ -193,6 +227,7 @@ export function NewOrderForm({
         toast.error(t(`errors.${res.error}`));
         return;
       }
+      celebrate("saved");
       toast.success(t("reception.saved", { number: res.data.orderNumber }));
       // The order exists now; photos go up one by one and a failure never loses the order.
       let failed = 0;
@@ -216,9 +251,9 @@ export function NewOrderForm({
                   key={g.id}
                   type="button"
                   onClick={() => add(g.id)}
-                  className="flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-2 text-center transition-colors hover:border-primary active:bg-accent"
+                  className="group/g lift flex min-h-24 flex-col items-center justify-center gap-1 rounded-xl border bg-card p-2 text-center hover:border-primary active:scale-95 active:bg-accent"
                 >
-                  <GarmentIcon name={g.icon} className="size-8 text-primary" />
+                  <GarmentIcon name={g.icon} className="size-8 text-primary group-hover/g:animate-[wiggle_0.45s_var(--ease-out)]" />
                   <span className="text-sm leading-tight font-semibold">{g.name}</span>
                   {base !== undefined ? (
                     <span className="text-xs text-muted-foreground">
@@ -237,20 +272,25 @@ export function NewOrderForm({
         <Section
           title={t("reception.ticket")}
           actions={
-            <span className="text-sm text-muted-foreground">
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              {/* Re-keyed on every change so the basket hops when a garment lands in it. */}
+              <ShoppingBasket key={pieces} className="pop size-4 text-foam-ink" aria-hidden />
               {t("reception.pieceCount", { count: pieces })}
             </span>
           }
         >
           {lines.length === 0 ? (
-            <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">{t("reception.noItems")}</p>
+            <div className="rounded-xl border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+              <ShoppingBasket className="mx-auto mb-2 size-10 text-foam animate-[sway_2.4s_ease-in-out_infinite]" aria-hidden />
+              {t("reception.noItems")}
+            </div>
           ) : (
             <ol className="grid max-h-none gap-3 lg:max-h-[52vh] lg:overflow-y-auto lg:pe-1">
               {lines.map((l, i) => {
                 const g = gt(l.garmentTypeId);
                 const price = linePrice(l);
                 return (
-                  <li key={l.key} className="grid gap-2 rounded-xl border p-3">
+                  <li key={l.key} className="drop-in grid gap-2 rounded-xl border p-3">
                     <div className="flex items-center gap-2">
                       <Pill className="tnum">{i + 1}</Pill>
                       <GarmentIcon name={g.icon} className="size-5 text-primary" />
@@ -265,7 +305,14 @@ export function NewOrderForm({
                           onChange={(e) => patch(l.key, { priceOverride: e.target.value.replace(/[^\d.]/g, "") })}
                         />
                       ) : (
-                        <Ltr className="font-semibold">{Number.isNaN(price) ? "—" : fromMillimes(price)}</Ltr>
+                        <>
+                          {packOf.get(l.key) ? (
+                            <Pill tone="info">
+                              <Package className="size-3.5" aria-hidden /> {t("packs.covered")}
+                            </Pill>
+                          ) : null}
+                          <Ltr className="font-semibold">{Number.isNaN(price) ? "—" : fromMillimes(price)}</Ltr>
+                        </>
                       )}
                       <Button
                         variant="ghost"
@@ -332,6 +379,49 @@ export function NewOrderForm({
 
         <Section title={t("reception.confirm")}>
           <div className="grid gap-4">
+            {customer?.kind === "existing" && (packs.length > 0 || plans.length > 0) ? (
+              <div className="grid gap-2 rounded-xl bg-foam-soft/60 p-3 ring-1 ring-foam/20">
+                {packs.map((p) => {
+                  const take = coveredBy.filter((id) => id === p.id).length;
+                  return (
+                    <div key={p.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                      <Package className="size-4 text-foam-ink" aria-hidden />
+                      <span className="font-semibold">{nameOf(p, locale)}</span>
+                      <span className="text-muted-foreground">
+                        {t("packs.left", { left: packLeft(p), quota: p.quota })}
+                        {p.expiresAt ? ` · ${t("packs.until", { date: fmtDate(new Date(p.expiresAt), locale) })}` : ""}
+                      </span>
+                      {take > 0 ? <Pill tone="good">{t("packs.thisOrder", { count: take })}</Pill> : null}
+                    </div>
+                  );
+                })}
+                <div className="flex flex-wrap items-center gap-3">
+                  {packs.length > 0 ? (
+                    <label className="me-auto flex min-h-11 items-center gap-3">
+                      <Switch checked={usePacks} onCheckedChange={setUsePacks} />
+                      <span className="font-medium">{t("packs.use")}</span>
+                    </label>
+                  ) : (
+                    <span className="me-auto text-sm text-muted-foreground">{t("packs.none")}</span>
+                  )}
+                  {plans.length > 0 ? (
+                    <SellPackDialog
+                      customerId={customer.c.id}
+                      plans={plans}
+                      onSold={(pack) => {
+                        setCustomer({ kind: "existing", c: { ...customer.c, packs: [...packs, pack] } });
+                        setUsePacks(true);
+                      }}
+                      trigger={
+                        <Button variant="outline" className="h-11">
+                          <Package /> {t("packs.sell")}
+                        </Button>
+                      }
+                    />
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             <label className="flex min-h-11 items-center gap-3">
               <Switch checked={express} onCheckedChange={setExpress} />
               <span className="font-medium">{t("reception.express")}</span>
@@ -348,6 +438,7 @@ export function NewOrderForm({
                 onChange={(e) => setDueEdited(e.target.value || null)}
               />
             </div>
+            {capacity.data && capacity.data.capacity > 0 ? <CapacityGauge {...capacity.data} adds={pieces} /> : null}
             {capacity.data && capacity.data.capacity > 0 && pieces > 0 && capacity.data.count + pieces > capacity.data.capacity ? (
               <Callout tone="warn">
                 {t("capacity.warning", { count: capacity.data.count, adds: pieces, capacity: capacity.data.capacity })}
@@ -753,5 +844,34 @@ function CustomerPicker({ customer, onChange }: { customer: Customer | null; onC
         ) : null}
       </div>
     </Section>
+  );
+}
+
+/** How full the chosen due day already is (booked) and what this order adds; turns orange near the limit, red past it. */
+function CapacityGauge({ capacity, count, adds }: { capacity: number; count: number; adds: number }) {
+  const t = useTranslations();
+  const total = count + adds;
+  const pct = (n: number) => `${Math.min(100, (n / capacity) * 100)}%`;
+  const tone = total > capacity ? "bg-bad" : total >= capacity * 0.85 ? "bg-warn" : "bg-primary";
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex items-baseline gap-2 text-sm">
+        <span className="me-auto text-muted-foreground">{t("capacity.gauge")}</span>
+        <Ltr className="font-semibold tnum">
+          {total} / {capacity}
+        </Ltr>
+      </div>
+      <div
+        className="relative h-2.5 overflow-hidden rounded-full bg-muted"
+        role="meter"
+        aria-label={t("capacity.gauge")}
+        aria-valuemin={0}
+        aria-valuemax={capacity}
+        aria-valuenow={total}
+      >
+        <div className={cn("absolute inset-y-0 start-0 rounded-full opacity-45 transition-[width] duration-500", tone)} style={{ width: pct(total) }} />
+        <div className={cn("absolute inset-y-0 start-0 rounded-full transition-[width] duration-500", tone)} style={{ width: pct(count) }} />
+      </div>
+    </div>
   );
 }

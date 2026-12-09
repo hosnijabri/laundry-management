@@ -49,6 +49,17 @@ export async function createBackup(kind: BackupKind): Promise<{ name: string; co
   }
 }
 
+/** Copies every backup the extra folder is missing (e.g. taken before the folder was set, or while it was unplugged). */
+export async function syncCopies(): Promise<number> {
+  const extra = copyDir();
+  if (!extra) return 0;
+  await mkdir(extra, { recursive: true });
+  const have = new Set((await listBackups(extra)).map((b) => b.name));
+  const missing = (await listBackups()).filter((b) => !have.has(b.name));
+  for (const b of missing) await copyFile(path.join(BACKUP_DIR, b.name), path.join(extra, b.name));
+  return missing.length;
+}
+
 export async function listBackups(dir = BACKUP_DIR): Promise<BackupFile[]> {
   const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => NAME.test(n));
   const rows = await Promise.all(

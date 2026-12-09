@@ -21,6 +21,7 @@ import {
   Wind,
   Flame,
   Droplets,
+  Plus,
 } from "lucide-react";
 import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,8 @@ import { Chip } from "@/components/chip";
 import { Callout, EmptyState, Ltr, Pill, Section, statusTone } from "@/components/bits";
 import { Stat } from "@/components/stat";
 import { Donut, Ring } from "@/components/circle-stats";
+import { Bubbles } from "@/components/motion/bubbles";
+import { Porthole } from "@/components/motion/porthole";
 import { GarmentIcon } from "@/components/garment-icon";
 import { WhatsAppLink } from "@/components/order-actions";
 import { fmtDateTime } from "@/lib/format";
@@ -122,9 +125,17 @@ type Data = {
   }[];
   openIssues: { id: string; type: string; note: string; code: string; orderId: string; by: string; at: string }[];
   turnaround: { service: string; orders: number; avgHours: number }[];
+  heatmap: number[][];
+  goal: { target: string; done: string } | null;
+  drum: { dueToday: number; capacity: number; processing: number };
 };
 
 const PERIODS = ["today", "7d", "30d", "custom"] as const;
+/** Morning / afternoon / evening on the shop clock (UTC+1), so server and browser agree. */
+const dayPart = () => {
+  const h = (new Date().getUTCHours() + 1) % 24;
+  return h >= 5 && h < 12 ? "morning" : h >= 12 && h < 18 ? "afternoon" : "evening";
+};
 // Plain dd/mm: Intl output carries bidi marks that scramble inside the LTR chart.
 const dayLabel = (date: string) => `${date.slice(8)}/${date.slice(5, 7)}`;
 const SERVICE_ICON: Record<string, typeof Sparkles> = { WASH_IRON: Flame, DRY_CLEAN: Sparkles, IRON_ONLY: Wind, WASH_FOLD: Droplets };
@@ -152,16 +163,63 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
 
   const currency = t("common.currency");
   const vs = t(`dashboard.vs.${period}`);
+  // The hero drum is live: water = pieces due today against the daily limit, speed = pieces being washed now.
+  const drum = data?.drum;
 
   return (
     <div className="grid gap-6">
-      {/* Welcome header + filters, like a product dashboard's top row */}
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="me-auto min-w-0">
-          <h1 className="text-2xl font-bold text-balance sm:text-3xl">{t("dashboard.welcome", { name })}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{t("dashboard.welcomeSub", { shop })}</p>
+      {/* Hero: greeting, the two jobs people open the app for, today at a glance, and the live drum. */}
+      <section className="rise relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-(--hero-from) to-(--hero-to) px-5 py-6 text-white shadow-card sm:px-8 sm:py-7">
+        <Bubbles count={10} rise={180} tint="#ffffff" />
+        {/* the door of a machine, very faint, behind the drum */}
+        <span aria-hidden className="pointer-events-none absolute -end-24 -top-28 -z-10 size-96 rounded-full border-[36px] border-white/[0.06]" />
+        <span aria-hidden className="pointer-events-none absolute -end-6 -top-10 -z-10 size-56 rounded-full border-[18px] border-white/[0.05]" />
+        <div className="relative grid items-center gap-6 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="min-w-0">
+            <p className="flex items-center gap-2 text-xs font-semibold tracking-wide opacity-85">
+              <span className="relative flex size-2" aria-hidden>
+                <span className="absolute inset-0 animate-ping rounded-full bg-emerald-300 opacity-70" />
+                <span className="relative size-2 rounded-full bg-emerald-300" />
+              </span>
+              {shop} · {t("dashboard.hero.live")}
+            </p>
+            <h1 className="mt-2 text-2xl font-bold text-balance sm:text-[2rem] sm:leading-tight" suppressHydrationWarning>
+              {t(`dashboard.greet.${dayPart()}`, { name })}
+            </h1>
+            <p className="mt-1 text-sm opacity-80">{t("dashboard.welcomeSub", { shop })}</p>
+            <div className="mt-5 flex flex-wrap gap-2">
+              <Link
+                href="/reception"
+                className="lift inline-flex h-11 items-center gap-2 rounded-xl bg-white px-4 text-sm font-semibold text-(--hero-from) shadow-md"
+              >
+                <Plus className="size-4" aria-hidden /> {t("nav.reception")}
+              </Link>
+              <Link
+                href="/collect"
+                className="lift inline-flex h-11 items-center gap-2 rounded-xl bg-white/12 px-4 text-sm font-semibold ring-1 ring-white/25 backdrop-blur hover:bg-white/20"
+              >
+                <PackageCheck className="size-4" aria-hidden /> {t("nav.collect")}
+              </Link>
+            </div>
+          </div>
+          <div className="hidden flex-col items-center gap-2 sm:flex">
+            <div className="size-32 rounded-full bg-card p-1.5 shadow-xl ring-8 ring-white/10">
+              <Porthole
+                level={drum?.capacity ? drum.dueToday / drum.capacity : 0.45}
+                spin={drum ? Math.max(1.6, 8 - drum.processing * 0.2) : undefined}
+                fast={isFetching}
+              />
+            </div>
+            {drum ? (
+              <p className="rounded-full bg-black/20 px-3 py-1 text-xs font-semibold backdrop-blur">
+                {drum.capacity ? t("dashboard.drumCap", { count: drum.dueToday, capacity: drum.capacity }) : t("dashboard.drumDue", { count: drum.dueToday })}
+              </p>
+            ) : null}
+          </div>
         </div>
-        <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t("dashboard.period")}>
+      </section>
+      <div className="-mt-2 flex flex-wrap items-end gap-4">
+        <div className="ms-auto flex flex-wrap items-end gap-2" role="group" aria-label={t("dashboard.period")}>
           {PERIODS.map((p) => (
             <Chip key={p} pressed={period === p} onClick={() => setPeriod(p)}>
               {t(`dashboard.periods.${p}`)}
@@ -188,7 +246,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
       {isPending ? (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {Array.from({ length: 8 }, (_, i) => (
-            <Skeleton key={i} className="h-32 rounded-2xl" />
+            <Skeleton key={i} className="h-32 rounded-2xl"/>
           ))}
         </div>
       ) : isError ? (
@@ -209,7 +267,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
           ) : null}
 
           {/* Headline cards */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat
               accent={1}
               icon={Banknote}
@@ -231,6 +289,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
               label={t("dashboard.kpi.active")}
               value={data.kpis.activeOrders}
               href="/workshop"
+              fill={{ level: data.kpis.activeGarments / Math.max(1, data.stock.totals.inShop) }}
               badge={
                 data.kpis.lateOrders > 0
                   ? { tone: "bad", icon: AlertTriangle, text: t("dashboard.badge.late", { count: data.kpis.lateOrders }) }
@@ -244,6 +303,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
               label={t("dashboard.kpi.ready")}
               value={data.kpis.readyOrders}
               href="/collect"
+              fill={{ level: data.kpis.readyGarments / Math.max(1, data.stock.totals.inShop), tone: "good" }}
               badge={
                 data.kpis.uncollected7 > 0
                   ? { tone: "warn", icon: Clock, text: t("dashboard.badge.waiting7", { count: data.kpis.uncollected7 }) }
@@ -254,7 +314,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
           </div>
 
           {/* Compact cards with trend lines */}
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Stat icon={CalendarCheck} label={t("dashboard.stat.ordersToday")} value={data.overview.ordersToday} note={`${t("dashboard.kpi.todayRevenue")}: ${data.kpis.todayRevenue}`} />
             <Stat
               icon={PackageOpen}
@@ -285,7 +345,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
           </div>
 
           {/* The curve + garments donut */}
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="stagger grid gap-4 lg:grid-cols-3">
             <RevenueCurve data={data} currency={currency} vs={vs} className="lg:col-span-2" />
             <Section
               title={t("dashboard.inShopDonut")}
@@ -308,8 +368,25 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
             </Section>
           </div>
 
+          {/* When customers come in, and the month's target */}
+          <div className="stagger grid gap-4 lg:grid-cols-3">
+            <Section title={t("dashboard.heatmap")} className={data.goal ? "lg:col-span-2" : "lg:col-span-3"}>
+              <Heatmap grid={data.heatmap} />
+            </Section>
+            {data.goal ? (
+              <Section title={t("dashboard.goal")}>
+                <div className="grid gap-3">
+                  <Ring value={Number(data.goal.done) / Number(data.goal.target)} label={t("dashboard.goalOf")} />
+                  <p className="text-center text-sm text-muted-foreground">
+                    <Ltr className="font-semibold text-foreground">{data.goal.done}</Ltr> / <Ltr>{data.goal.target}</Ltr> {currency}
+                  </p>
+                </div>
+              </Section>
+            ) : null}
+          </div>
+
           {/* Recent orders + popular services */}
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="stagger grid gap-4 lg:grid-cols-3">
             <Section title={t("dashboard.recentOrders")} className="lg:col-span-2">
               <RecentOrders data={data} />
             </Section>
@@ -319,7 +396,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
           </div>
 
           {/* Circle stats */}
-          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             <Section title={t("dashboard.payments")}>
               <Donut
                 center={data.period.revenue}
@@ -385,7 +462,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
             </Section>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="stagger grid gap-4 lg:grid-cols-3">
             <TrendChart data={data} />
             <TopBars title={t("dashboard.topGarments")} rows={data.topGarments.map((g) => ({ name: g.name, value: g.count }))} seriesLabel={t("dashboard.garments")} />
             <TopBars
@@ -396,7 +473,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
             />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
+          <div className="stagger grid gap-4 lg:grid-cols-2">
             <Section
               title={t("dashboard.stockTitle")}
               actions={
@@ -485,7 +562,7 @@ export function Dashboard({ canResolve, name, shop }: { canResolve: boolean; nam
             </Section>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="stagger grid gap-4 lg:grid-cols-3">
             <StageChart data={data} />
             <Section title={t("dashboard.openIssues")}>
               {data.openIssues.length === 0 ? (
@@ -837,5 +914,57 @@ function StageChart({ data }: { data: Data }) {
       </ChartContainer>
       <p className="mt-2 text-sm text-muted-foreground">{t("dashboard.byStageHint")}</p>
     </Section>
+  );
+}
+
+/**
+ * Weekday × hour grid of orders received over the last 8 weeks, one hue getting deeper with volume.
+ * Only the hours the shop actually saw orders in are shown. Counts are in each cell's title and for screen readers.
+ */
+function Heatmap({ grid }: { grid: number[][] }) {
+  const t = useTranslations();
+  const locale = useLocale();
+  const max = Math.max(0, ...grid.flat());
+  if (!max) return <EmptyState title={t("dashboard.noData")} />;
+  const used = grid[0].map((_, h) => h).filter((h) => grid.some((row) => row[h] > 0));
+  const hours = Array.from({ length: used[used.length - 1] - used[0] + 1 }, (_, i) => used[0] + i);
+  // 7 Dec 2026 is a Monday: row 0.
+  const days = grid.map((_, d) => new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 11, 7 + d))));
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-separate border-spacing-1 text-xs" dir="ltr">
+        <caption className="sr-only">{t("dashboard.heatmapHint")}</caption>
+        <thead>
+          <tr>
+            <th />
+            {hours.map((h) => (
+              <th key={h} scope="col" className="font-medium text-muted-foreground tnum">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {grid.map((row, d) => (
+            <tr key={d}>
+              <th scope="row" className="min-w-14 pe-1 text-end font-medium whitespace-nowrap text-muted-foreground">
+                {days[d]}
+              </th>
+              {hours.map((h) => (
+                <td
+                  key={h}
+                  title={`${days[d]} ${h}:00 · ${row[h]}`}
+                  className="h-7 min-w-6 rounded-md"
+                  style={{ background: row[h] ? `color-mix(in oklab, var(--chart-1) ${Math.round(15 + (row[h] / max) * 85)}%, transparent)` : "var(--muted)" }}
+                >
+                  <span className="sr-only">{row[h]}</span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="mt-2 text-sm text-muted-foreground">{t("dashboard.heatmapHint")}</p>
+    </div>
   );
 }

@@ -5,6 +5,8 @@ import createNextIntlPlugin from "next-intl/plugin";
 const nextConfig: NextConfig = {
   // The e2e test server uses its own build folder so it can run beside `npm run dev`.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  // Dev only: lets a phone on the shop Wi-Fi open the dev server by the PC's address (192.168.x.x).
+  allowedDevOrigins: ["192.168.*.*", "10.*.*.*"],
   // Cheap browser protections; no CSP yet because it needs testing against every page. camera=(self) is for intake photos.
   async headers() {
     return [

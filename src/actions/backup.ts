@@ -4,7 +4,7 @@ import { z } from "zod";
 import { runAction } from "@/lib/session";
 import { RuleError } from "@/lib/rules";
 import { audit } from "@/lib/domain";
-import { createBackup, restoreBackup } from "@/lib/backup";
+import { createBackup, restoreBackup, syncCopies } from "@/lib/backup";
 
 export async function backupNow(raw: unknown) {
   return runAction(z.object({}), "settings.manage", raw, async (_input, { user, db }) => {
@@ -37,4 +37,15 @@ export async function restoreFromBackup(raw: unknown) {
       return { safety };
     },
   );
+}
+
+/** Copies any backups missing from the extra (cloud-synced / USB) folder. */
+export async function syncBackupCopies(raw: unknown) {
+  return runAction(z.object({}), "settings.manage", raw, async () => {
+    const copied = await syncCopies().catch((e) => {
+      console.error(e);
+      throw new RuleError("backup_copy_failed");
+    });
+    return { copied };
+  });
 }

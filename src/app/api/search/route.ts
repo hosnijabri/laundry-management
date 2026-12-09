@@ -38,6 +38,10 @@ export async function GET(req: NextRequest) {
     });
     return Response.json({ kind: "order", orders });
   }
+  if (q.kind === "track") {
+    const orders = await db.order.findMany({ where: { trackToken: q.token }, select, take: 1 });
+    return Response.json({ kind: "order", orders });
+  }
   if (q.kind === "phone") {
     const orders = await db.order.findMany({
       where: { customer: { phone: q.phone } },

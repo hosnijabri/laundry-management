@@ -3,18 +3,18 @@ import { createOrder, loginOwner, loginPin, logout } from "./helpers";
 
 test("owner signs in, switches language and theme", async ({ page }) => {
   await loginOwner(page);
-  await expect(page.getByRole("heading", { name: "Welcome back, Yasmine" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Good (morning|afternoon|evening), Nour$/ })).toBeVisible();
   await expect(page.getByText("Active orders")).toBeVisible();
 
   await page.getByRole("button", { name: "Language" }).click();
   await page.getByRole("menuitemradio", { name: "Français" }).click();
-  await expect(page.getByRole("heading", { name: "Bon retour, Yasmine" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(Bonjour|Bon après-midi,|Bonsoir) Nour$/ })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("dir", "ltr");
 
   await page.getByRole("button", { name: "Langue" }).click();
   await page.getByRole("menuitemradio", { name: "العربية" }).click();
   await expect(page.locator("html")).toHaveAttribute("dir", "rtl");
-  await expect(page.getByRole("heading", { name: "مرحبًا بعودتك، Yasmine" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^(صباح الخير|طاب يومك|مساء الخير)، Nour$/ })).toBeVisible();
 
   await page.getByRole("button", { name: "الوضع الفاتح أو الداكن" }).click();
   await expect(page.locator("html")).toHaveClass(/dark|light/);

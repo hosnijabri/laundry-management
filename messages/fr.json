@@ -33,7 +33,10 @@
     "invoices": "Factures",
     "supplies": "Fournitures",
     "deliveries": "Livraisons",
-    "reminders": "Relances"
+    "reminders": "Relances",
+    "team": "Équipe",
+    "report": "Rapport du jour",
+    "debts": "Dettes"
   },
   "roles": {
     "OWNER": "Propriétaire",
@@ -49,7 +52,14 @@
     "logout": "Se déconnecter",
     "switchUser": "Changer d'utilisateur",
     "theme": "Thème clair ou sombre",
-    "menu": "Menu"
+    "menu": "Menu",
+    "more": "Plus",
+    "soundOn": "Sons : activés",
+    "soundOff": "Sons : désactivés",
+    "searchPlaceholder": "Commande, code article ou téléphone…",
+    "readyWaiting": "{count, plural, one {# commande prête à retirer} other {# commandes prêtes à retirer}}",
+    "quickSearch": "Aller à une commande (Ctrl K)",
+    "onlinePickups": "{count, plural, one {# ramassage demandé en ligne} other {# ramassages demandés en ligne}}"
   },
   "auth": {
     "subtitle": "Connectez-vous pour commencer votre service",
@@ -68,7 +78,9 @@
     "errors": {
       "bad_credentials": "Identifiants incorrects. Réessayez.",
       "locked": "Trop de tentatives. Attendez 5 minutes."
-    }
+    },
+    "customerLink": "Vous êtes client ? Aller à la page client",
+    "newDevice": "La connexion du personnel par code n'apparaît que sur les appareils du pressing. Le propriétaire se connecte ici une fois pour préparer un nouvel appareil."
   },
   "stages": {
     "WAITING": "En attente",
@@ -192,7 +204,7 @@
     "printWorkshop": "Copie atelier",
     "sendTicket": "Envoyer sur WhatsApp",
     "showTicket": "Voir le ticket",
-    "labelHint": "Écrivez le code de chaque article sur son étiquette, par exemple {code}.",
+    "labelHint": "Imprimez une étiquette par vêtement (bouton Étiquettes), ou écrivez son code sur l'étiquette, par exemple {code}.",
     "garments": "{count, plural, one {# article} other {# articles}}",
     "intake": "Au dépôt",
     "customer": "Client",
@@ -218,7 +230,9 @@
     "remarks": "Remarques",
     "signature": "Signature du client (remarques acceptées) :",
     "noRemarks": "Vérifié : aucune remarque",
-    "delivery": "Livraison"
+    "delivery": "Livraison",
+    "scanToTrack": "Scannez pour suivre votre commande",
+    "fromPack": "{count, plural, one {# article payé par votre forfait} other {# articles payés par votre forfait}}"
   },
   "print": {
     "hint": "Ticket 80 mm. Choisissez l'imprimante de tickets dans la fenêtre d'impression."
@@ -445,7 +459,21 @@
     "ofBilled": "du facturé",
     "summary": "Résumé de la période",
     "lowSupplies": "Fournitures en stock bas :",
-    "transferCheque": "Virement / chèque"
+    "transferCheque": "Virement / chèque",
+    "drumCap": "{count}/{capacity} prévues aujourd'hui",
+    "drumDue": "{count} prévues aujourd'hui",
+    "heatmap": "Heures d'affluence",
+    "heatmapHint": "Commandes reçues par jour et par heure sur les 8 dernières semaines. Plus c'est foncé, plus c'est chargé.",
+    "goal": "Objectif du mois",
+    "goalOf": "de l'objectif",
+    "greet": {
+      "morning": "Bonjour {name}",
+      "afternoon": "Bon après-midi, {name}",
+      "evening": "Bonsoir {name}"
+    },
+    "hero": {
+      "live": "en direct"
+    }
   },
   "expenses": {
     "title": "Dépenses",
@@ -470,7 +498,10 @@
       "categories": "Catégories de dépenses",
       "messages": "Messages",
       "workshops": "Ateliers",
-      "backups": "Sauvegardes"
+      "backups": "Sauvegardes",
+      "bonus": "Prime d'équipe",
+      "loyalty": "Fidélité",
+      "packs": "Forfaits"
     },
     "shopName": "Nom de la boutique",
     "phone": "Téléphone",
@@ -505,6 +536,7 @@
     "sharesError": "Les parts doivent totaliser 1.",
     "sortOrder": "Ordre",
     "priceHint": "Changer un prix ne modifie jamais les commandes existantes. Laissez vide si le service n'est pas proposé.",
+    "online": "Visible par les clients",
     "multiplier": "Coefficient de prix",
     "addCategory": "Nouvelle catégorie",
     "placeholders": "Variables : '{name} {order} {count} {shop} {due} {total} {paid} {balance} {days} {hours} {phone}'",
@@ -543,15 +575,56 @@
       "cancel": "Annuler",
       "restored": "Sauvegarde restaurée.",
       "copyOn": "Copie supplémentaire enregistrée aussi dans : {path}",
-      "copyOff": "Pas encore de copie supplémentaire. Indiquez un dossier sur une clé USB ou un dossier synchronisé dans le cloud (BACKUP_COPY_DIR dans le fichier .env) pour qu'une panne de disque ne perde pas tout.",
-      "copyFailed": "Sauvegarde faite, mais la copie supplémentaire a échoué. Vérifiez le dossier."
+      "copyOff": "Pas encore de copie dans le cloud. Connectez OneDrive ou Google Drive sur cet ordinateur et indiquez dans BACKUP_COPY_DIR (fichier .env) un dossier à l'intérieur : chaque sauvegarde y sera copiée puis envoyée.",
+      "copyFailed": "Sauvegarde faite, mais la copie supplémentaire a échoué. Vérifiez le dossier.",
+      "missing": "{count, plural, one {# sauvegarde n'est pas encore copiée.} other {# sauvegardes ne sont pas encore copiées.}}",
+      "allCopied": "Toutes les sauvegardes sont copiées.",
+      "syncNow": "Copier les sauvegardes manquantes",
+      "synced": "{count, plural, one {# sauvegarde copiée.} other {# sauvegardes copiées.}}",
+      "inCopy": "Copiée dans le dossier de secours"
     },
     "taxId": "Matricule fiscal",
     "taxIdHint": "Imprimé sur les factures.",
     "deliveryFee": "Prix d'une livraison (par trajet)",
     "deliveryFeeHint": "Ajouté au total de la commande pour chaque trajet : ramassage ou retour. 0 = gratuit.",
     "dailyCapacity": "Capacité par jour (articles)",
-    "dailyCapacityHint": "Si les articles prévus un même jour dépassent ce nombre, la réception voit un avertissement. 0 = sans limite."
+    "dailyCapacityHint": "Si les articles prévus un même jour dépassent ce nombre, la réception voit un avertissement. 0 = sans limite.",
+    "monthlyGoal": "Objectif de chiffre d'affaires mensuel (TND)",
+    "monthlyGoalHint": "Affiché en anneau sur le tableau de bord. 0 = pas d'objectif.",
+    "bonus": {
+      "hint": "Les points viennent du travail déjà enregistré par l'application. Les déplacements annulés ne comptent pas et le propriétaire ne joue pas.",
+      "pointsFor": "Points pour chaque…",
+      "prizeTitle": "Prime",
+      "prize": "Prime du gagnant (TND)",
+      "period": "Durée du jeu",
+      "week": "Hebdomadaire (lundi à dimanche)",
+      "month": "Mensuelle",
+      "visibleToStaff": "Les employés voient le classement (points seulement)"
+    },
+    "loyalty": {
+      "hint": "Les clients gagnent des points sur ce qu'ils paient (hors clients entreprise). Au comptoir, une récompense transforme des points en remise sur une commande non payée.",
+      "enabled": "Points fidélité activés",
+      "perDinar": "Points par dinar payé",
+      "rewardPoints": "Points pour une récompense",
+      "rewardValue": "Valeur de la récompense (remise)",
+      "example": "Exemple : une commande de 10 DT rapporte {points} points ; {reward} points donnent une remise de {value}."
+    },
+    "packs": {
+      "hint": "Vendez des articles à l’avance : par exemple 20 chemises à prix fixe, ou un abonnement mensuel (valable 30 jours). À la réception, les articles couverts par un forfait ne coûtent rien ; seul le supplément express est facturé.",
+      "add": "Ajouter un forfait",
+      "edit": "Modifier le forfait",
+      "empty": "Aucun forfait pour l’instant.",
+      "price": "Prix",
+      "quota": "Articles",
+      "validDays": "Validité (jours)",
+      "covers": "Couvre",
+      "sold": "Vendus",
+      "termsHint": "Chaque article d’une commande en utilise un (un costume compte une fois). 0 jour = sans date de fin. Un forfait déjà vendu garde ses conditions de vente.",
+      "garments": "Articles couverts",
+      "services": "Services couverts",
+      "noneMeansAll": "aucun choisi = tous",
+      "active": "En vente"
+    }
   },
   "errors": {
     "unauthorized": "Votre session a expiré. Reconnectez-vous.",
@@ -613,7 +686,16 @@
     "delivery_fee_paid": "Le prix de livraison est déjà payé. Annulation impossible.",
     "photo_too_big": "La photo est trop lourde.",
     "photo_invalid": "Impossible d'utiliser cette photo.",
-    "photo_limit": "Maximum 4 photos par pièce."
+    "photo_limit": "Maximum 4 photos par pièce.",
+    "already_awarded": "Cette personne a déjà reçu une prime pour cette période.",
+    "loyalty_off": "Les points fidélité ne sont pas disponibles pour ce client.",
+    "not_enough_points": "Pas encore assez de points pour une récompense.",
+    "nothing_to_pay": "Il ne reste rien à payer sur cette commande.",
+    "backup_copy_failed": "La copie des sauvegardes a échoué. Vérifiez que le dossier existe et est accessible en écriture.",
+    "pack_in_use": "Ce forfait a déjà été utilisé ou annulé.",
+    "pickup_pending": "Vous avez déjà une demande de ramassage en attente. Annulez-la pour en faire une nouvelle.",
+    "space_not_found": "Nous ne trouvons pas ce téléphone avec ce numéro de ticket. Vérifiez les deux, ou appelez le pressing.",
+    "too_many_tries": "Trop d'essais. Attendez quelques minutes, ou appelez le pressing."
   },
   "stock": {
     "title": "Résumé du stock",
@@ -678,7 +760,13 @@
     "address": "Adresse",
     "terms": "Conditions professionnelles",
     "history": "Historique des commandes",
-    "newOrder": "Nouvelle commande"
+    "newOrder": "Nouvelle commande",
+    "family": "Contact familial",
+    "familyHint": "Facultatif. Un fils ou une fille qui aide : il ou elle peut recevoir les mêmes messages WhatsApp et le lien de la page client.",
+    "familyName": "Son nom",
+    "familyPhone": "Son téléphone",
+    "familyShort": "{name} :",
+    "sendTo": "Envoyer à {name}"
   },
   "invoices": {
     "title": "Factures",
@@ -815,7 +903,25 @@
     "returnSwitch": "Livrer les vêtements chez le client",
     "fromPickup": "Cette commande vient d'un ramassage. Son prix ({fee}) est ajouté au total.",
     "customerPickup": "Demander un ramassage",
-    "missingAddress": "L'adresse de livraison est requise."
+    "missingAddress": "L'adresse de livraison est requise.",
+    "online": "Demandé en ligne",
+    "toPick": "À ramasser",
+    "slot": {
+      "morning": "Matin",
+      "afternoon": "Après-midi",
+      "evening": "Soir"
+    },
+    "weekly": "Chaque semaine",
+    "noList": "Pas de liste : comptez les vêtements avec le client à la porte.",
+    "countTitle": "Comptez les vêtements avec {name}",
+    "countHint": "Mettez les nombres sur ce que vous emportez. Le ticket est créé quand vous confirmez, et le client peut le suivre tout de suite.",
+    "confirmCount": "Créer le ticket ({count, plural, one {# pièce} other {# pièces}})",
+    "countAtShop": "Compter plutôt au pressing",
+    "ticketMade": "Ticket n° {number} créé",
+    "ticketSend": "Envoyez-le à {name} sur WhatsApp : il reçoit le ticket et le lien pour suivre ses vêtements.",
+    "sendWa": "Envoyer sur WhatsApp",
+    "sendFamily": "Envoyer à {name}",
+    "close": "Terminé"
   },
   "photos": {
     "title": "Photos de la pièce",
@@ -824,7 +930,8 @@
     "someFailed": "{count} photo(s) non enregistrée(s). Ajoutez-les depuis la commande."
   },
   "capacity": {
-    "warning": "Journée chargée : {count} articles déjà prévus ce jour, cette commande en ajoute {adds}. Capacité du jour : {capacity}."
+    "warning": "Journée chargée : {count} articles déjà prévus ce jour, cette commande en ajoute {adds}. Capacité du jour : {capacity}.",
+    "gauge": "Déjà prévu ce jour-là"
   },
   "install": {
     "button": "Installer l'application",
@@ -851,5 +958,360 @@
       "reminder": "Envoyer un rappel de retrait",
       "payment": "Envoyer un rappel de paiement"
     }
+  },
+  "team": {
+    "title": "Équipe",
+    "period": "Période",
+    "periods": {
+      "week": {
+        "now": "Cette semaine",
+        "last": "Semaine dernière"
+      },
+      "month": {
+        "now": "Ce mois-ci",
+        "last": "Mois dernier"
+      }
+    },
+    "rules": "Règles du jeu",
+    "race": "Qui est le plus actif ?",
+    "prize": "Prime :",
+    "podium": "Podium",
+    "pts": "pts",
+    "placeN": "Place {place}",
+    "lanes": "La course",
+    "you": "Vous",
+    "noActivity": "Aucun travail enregistré sur cette période.",
+    "noPlayers": "Aucun employé dans le jeu.",
+    "awarded": "Prime donnée à {name}",
+    "awardTo": "Donner la prime à {name}",
+    "awardHint": "{points} points sur la période. La prime est notée dans l'historique ; payez-la comme d'habitude.",
+    "amount": "Montant (TND)",
+    "note": "Note (facultatif)",
+    "confirmAward": "Enregistrer la prime",
+    "breakdown": "Qui a fait quoi",
+    "player": "Employé",
+    "actions": {
+      "move": "Articles déplacés",
+      "order": "Commandes prises",
+      "collect": "Commandes remises",
+      "delivery": "Livraisons faites",
+      "payment": "Paiements encaissés",
+      "message": "Messages envoyés"
+    },
+    "feed": "Activité récente",
+    "did": {
+      "move": "a déplacé",
+      "order": "a pris la commande",
+      "collect": "a remis",
+      "delivery": "a fait une livraison",
+      "payment": "a encaissé un paiement",
+      "message": "a envoyé un message"
+    },
+    "history": "Primes données",
+    "noHistory": "Aucune prime donnée pour l'instant."
+  },
+  "track": {
+    "hello": "Bonjour {name}",
+    "order": "Commande",
+    "state": {
+      "progress": "En cours de traitement",
+      "ready": "Prête à récupérer !",
+      "hold": "En attente de vérification",
+      "collected": "Récupérée, merci"
+    },
+    "stateHint": {
+      "progress": "Vos vêtements avancent dans le cycle. Rechargez la page pour voir les nouveautés.",
+      "ready": "Passez aux heures d'ouverture avec votre ticket ou votre numéro de commande.",
+      "hold": "Une pièce demande une vérification. La boutique vous contactera si nécessaire.",
+      "collected": "Cette commande a été remise. À bientôt."
+    },
+    "progress": "Avancement",
+    "due": "Prévue le",
+    "pieces": "{count, plural, one {# pièce} other {# pièces}}",
+    "call": "Appeler la boutique",
+    "waText": "Bonjour, à propos de ma commande n°{order}",
+    "footer": "Lien privé pour cette commande uniquement. Les prix ne sont pas affichés ici.",
+    "ticket": "Votre ticket",
+    "ticketHint": "Montrez ce code au comptoir : nous retrouvons vos vêtements tout de suite."
+  },
+  "loyalty": {
+    "title": "Points fidélité",
+    "pts": "pts",
+    "ready": "{count, plural, one {Une récompense est disponible} other {# récompenses sont disponibles}}",
+    "toNext": "{count, plural, one {Encore # point avant la prochaine récompense} other {Encore # points avant la prochaine récompense}}",
+    "redeem": "Utiliser une récompense : −{amount} ({points} pts)",
+    "redeemed": "Récompense utilisée : −{amount} sur cette commande.",
+    "ticket": "Vos points fidélité : {points}",
+    "yourPoints": "Vous avez {points} points fidélité"
+  },
+  "debts": {
+    "title": "Dettes",
+    "view": "Quelles commandes impayées",
+    "collected": "Remises non payées",
+    "allUnpaid": "Toutes les impayées",
+    "hint": "Vêtements sortis de la boutique sans paiement complet. Les clients entreprise n'apparaissent pas : ils paient par facture.",
+    "hintAll": "Toutes les commandes impayées, y compris celles encore en boutique (elles sont souvent payées au retrait).",
+    "total": "Total dû",
+    "customers": "Clients",
+    "over30": "Dû depuis plus de 30 jours",
+    "oldest": "Plus ancienne dette",
+    "days": "{count, plural, one {# jour} other {# jours}}",
+    "list": "Qui doit · {count}",
+    "none": "Personne ne doit rien. 🎉",
+    "remind": "Relancer",
+    "waText": "Bonjour {name}, ici {shop}. Petit rappel : il reste {amount} {currency} à régler sur votre/vos commande(s) {orders}. Vous pouvez payer lors de votre prochain passage. Merci !",
+    "dayUnit": "{count, plural, one {jour} other {jours}}"
+  },
+  "report": {
+    "title": "Rapport du jour",
+    "prev": "Jour précédent",
+    "next": "Jour suivant",
+    "date": "Jour",
+    "show": "Afficher",
+    "send": "Envoyer sur WhatsApp",
+    "print": "Imprimer",
+    "sofar": "jusqu'à maintenant",
+    "moneyIn": "Encaissé",
+    "expenses": "Dépenses",
+    "net": "Net (encaissé − dépenses)",
+    "unpaidOut": "Remises non payées",
+    "orders": "{count, plural, one {# commande} other {# commandes}}",
+    "activity": "Activité",
+    "received": "Commandes reçues",
+    "pieces": "{count, plural, one {# pièce} other {# pièces}}",
+    "billed": "Facturé",
+    "handed": "Commandes remises",
+    "readyNow": "Prêtes, en attente",
+    "lateNow": "En retard",
+    "best": "Le plus actif",
+    "total": "Total",
+    "register": "Caisse",
+    "noRegister": "La caisse n'a pas été ouverte ni fermée ce jour-là.",
+    "opened": "Ouverte par {name} · {at}",
+    "diff": "Écart",
+    "stillOpen": "Encore ouverte",
+    "opening": "Fond de caisse",
+    "expected": "Attendu",
+    "counted": "Compté",
+    "noExpenses": "Aucune dépense ce jour-là.",
+    "waTitle": "{shop} · rapport du {date}"
+  },
+  "labels": {
+    "hint": "{count, plural, one {# étiquette} other {# étiquettes}}. Épinglez chacune sur son vêtement et coupez le long des pointillés.",
+    "due": "prévu",
+    "piece": "pièce {n} sur {total}",
+    "print": "Étiquettes ({count})"
+  },
+  "scan": {
+    "camera": "Scanner avec la caméra",
+    "noCamera": "Impossible d'ouvrir la caméra. Autorisez l'accès à la caméra pour ce site, ou tapez le code.",
+    "aim": "Visez le QR code de l'étiquette"
+  },
+  "packs": {
+    "title": "Forfaits prépayés",
+    "sell": "Vendre un forfait",
+    "sellFor": "Vendre et encaisser {price}",
+    "sold": "Forfait vendu : {name}",
+    "noPlans": "Aucun forfait à vendre. Le propriétaire les ajoute dans Paramètres › Forfaits.",
+    "choose": "Choisir un forfait",
+    "terms": "{count, plural, one {# article} other {# articles}} · {days, plural, =0 {sans date de fin} one {valable # jour} other {valable # jours}}",
+    "left": "{left} sur {quota} restants",
+    "state": {
+      "expired": "Expiré",
+      "usedUp": "Tout utilisé",
+      "cancelled": "Annulé"
+    },
+    "bought": "Acheté le {date}",
+    "until": "Valable jusqu’au {date}",
+    "noExpiry": "Sans date de fin",
+    "cancel": "Annuler et rembourser",
+    "cancelHint": "Uniquement pour un forfait vendu par erreur et encore jamais utilisé. Le client est remboursé de la même façon qu’il a payé.",
+    "cancelConfirm": "Annuler le forfait",
+    "cancelled": "Forfait annulé et remboursé.",
+    "covered": "Forfait",
+    "thisOrder": "{count, plural, one {# article sur cette commande} other {# articles sur cette commande}}",
+    "use": "Utiliser le forfait pour cette commande",
+    "none": "Pas encore de forfait.",
+    "all": "Tous",
+    "yourPack": "Votre forfait « {name} » : il reste {left} articles sur {quota}",
+    "renewTitle": "Forfaits à renouveler",
+    "sendRenew": "Envoyer un message de renouvellement",
+    "waRenew": "Bonjour {name}, votre forfait « {pack} » chez {shop} : il reste {left} articles, valable jusqu’au {date}. Vous pouvez le renouveler lors de votre prochaine visite."
+  },
+  "portal": {
+    "title": "Mon pressing",
+    "hello": "Bonjour {name}",
+    "tabs": {
+      "orders": "Commandes",
+      "pickup": "Ramassage",
+      "me": "Compte"
+    },
+    "summary": {
+      "progress": "{count, plural, one {# commande en cours} other {# commandes en cours}}",
+      "ready": "{count, plural, one {# commande prête à retirer} other {# commandes prêtes à retirer}}",
+      "none": "Rien en cours pour le moment."
+    },
+    "orders": {
+      "active": "En cours",
+      "past": "Commandes passées",
+      "empty": "Pas encore de commande",
+      "emptyHint": "Demandez un ramassage ou déposez vos vêtements au pressing.",
+      "number": "Commande n° {number}",
+      "due": "Prévue le {date}",
+      "readySince": "Prête depuis le {date}",
+      "collected": "Retirée le {date}",
+      "pieces": "{count, plural, one {# pièce} other {# pièces}}",
+      "toPay": "À payer",
+      "paid": "Payée",
+      "total": "Total",
+      "details": "Détails",
+      "hide": "Masquer",
+      "open": "Page de suivi"
+    },
+    "pickup": {
+      "title": "Demander un ramassage",
+      "hint": "Choisissez ce que nous venons chercher chez vous. Nous lavons, repassons et rapportons.",
+      "step1": "À ramasser",
+      "step2": "Quand et où",
+      "service": "Service",
+      "from": "{price} DT",
+      "less": "Un {name} de moins",
+      "more": "Un {name} de plus",
+      "basket": "{count, plural, one {# pièce} other {# pièces}}",
+      "estimate": "Environ {amount} DT",
+      "estimateHint": "Estimation : le pressing confirme le prix en vérifiant vos vêtements. Votre forfait y est appliqué.",
+      "next": "Continuer",
+      "back": "Retour",
+      "address": "Adresse",
+      "addressPh": "Rue, numéro, quartier",
+      "day": "Jour",
+      "today": "Aujourd'hui",
+      "tomorrow": "Demain",
+      "time": "Moment",
+      "slot": {
+        "morning": "Matin",
+        "afternoon": "Après-midi",
+        "evening": "Soir"
+      },
+      "note": "Note pour le livreur (facultatif)",
+      "notePh": "Étage, code de porte, appeler avant…",
+      "fee": "Déplacement",
+      "free": "Gratuit",
+      "clothes": "Vêtements",
+      "send": "Demander le ramassage",
+      "sent": "Ramassage demandé. Le pressing vous appelle pour confirmer.",
+      "pending": "Ramassage demandé",
+      "pendingHint": "{date} · {slot}. Le livreur appelle avant de venir.",
+      "cancel": "Annuler la demande",
+      "cancelled": "Demande annulée.",
+      "noPrices": "Le pressing n'a pas encore mis ses prix en ligne. Appelez-nous ou écrivez-nous pour un ramassage.",
+      "pick": "Choisissez au moins une pièce.",
+      "total": "Total estimé"
+    },
+    "trips": {
+      "title": "À venir",
+      "PICKUP": "Ramassage à domicile",
+      "RETURN": "Livraison de la commande n° {number}",
+      "WEEKLY": "Ramassage de la semaine à domicile"
+    },
+    "me": {
+      "packs": "Mes forfaits",
+      "shop": "Le pressing",
+      "map": "Ouvrir dans Maps",
+      "whatsapp": "WhatsApp",
+      "waText": "Bonjour, c'est {name}",
+      "private": "Cette page est à vous : ne partagez pas son lien.",
+      "weekly": "Chaque {day}, {slot} : nous venons chez vous.",
+      "notMe": "Ce n'est pas vous ? Quitter cette page sur ce téléphone"
+    },
+    "staff": {
+      "title": "Page client",
+      "hint": "Une page privée sur le téléphone du client : il suit ses commandes et demande des ramassages.",
+      "send": "Envoyer par WhatsApp",
+      "copy": "Copier le lien",
+      "copied": "Lien copié.",
+      "reset": "Nouveau lien",
+      "resetHint": "L'ancien lien ne marche plus. À utiliser si le lien a été partagé par erreur.",
+      "resetDone": "Nouveau lien créé. Envoyez-le au client.",
+      "waText": "Bonjour {name}, voici votre page personnelle chez {shop}. Suivez vos commandes et demandez un ramassage depuis votre téléphone : {url}",
+      "create": "Créer le lien",
+      "waFamily": "Bonjour {family}, voici la page personnelle de {name} chez {shop}. Vous pouvez suivre ses commandes et demander un ramassage pour elle ou lui : {url}"
+    },
+    "quick": {
+      "button": "Venez chercher mes vêtements",
+      "choose": "Ou choisir les vêtements moi-même",
+      "confirmTitle": "Le livreur doit venir ?",
+      "confirmText": "Demain, {date}, le matin, à : {address}. Le livreur appelle avant de venir et compte les vêtements avec vous.",
+      "yes": "Oui, venez",
+      "no": "Non",
+      "sent": "C'est fait ! Le livreur vient demain matin."
+    }
+  },
+  "weekly": {
+    "title": "Ramassage hebdomadaire",
+    "hint": "Pour les clients qui ne réservent pas eux-mêmes : le livreur vient chaque semaine le même jour. Le trajet apparaît tout seul dans Livraisons.",
+    "setUp": "Mettre en place un ramassage hebdomadaire",
+    "active": "Chaque {day}, {slot}",
+    "day": "Jour",
+    "time": "Moment",
+    "address": "Adresse",
+    "save": "Enregistrer le ramassage hebdomadaire",
+    "stop": "Arrêter",
+    "saved": "Ramassage hebdomadaire enregistré. Le trajet de la semaine est dans Livraisons.",
+    "stopped": "Ramassage hebdomadaire arrêté."
+  },
+  "client": {
+    "tagline": "Pressing & blanchisserie",
+    "hero": "Des vêtements propres, sans sortir de chez vous",
+    "heroSub": "Nous venons chercher chez vous, lavons, repassons et rapportons tout. Suivez chaque étape depuis votre téléphone.",
+    "phone": "Numéro de téléphone",
+    "prices": "Nos prix",
+    "waText": "Bonjour, j'ai une question",
+    "pickup": {
+      "name": "Votre nom",
+      "who": "Qui êtes-vous ?",
+      "whoHint": "Nous vous appelons à ce numéro avant de venir.",
+      "where": "Où le livreur doit-il venir ?",
+      "whereHint": "Écrivez-la comme vous la diriez à un taxi.",
+      "when": "Quand le livreur doit-il venir ?",
+      "what": "Quels vêtements ?",
+      "whatHint": "Vous pouvez passer cette étape : le livreur compte vos vêtements avec vous à la porte.",
+      "skip": "Passer, le livreur comptera",
+      "continueWith": "Continuer avec {count, plural, one {# pièce} other {# pièces}}",
+      "check": "Vérifier et envoyer",
+      "checkHint": "Tout est juste ? Touchez Modifier pour corriger.",
+      "change": "Modifier",
+      "noList": "Le livreur les compte avec vous",
+      "send": "Faire venir le livreur",
+      "thanks": "Merci !",
+      "thanksHint": "Votre demande est arrivée au pressing. Nous vous appelons pour confirmer."
+    },
+    "space": {
+      "ticket": "Numéro de ticket",
+      "ticketHint": "Il est imprimé en haut de votre ticket papier.",
+      "title": "Où en est ma commande ?",
+      "hint": "Tapez votre numéro de téléphone et le numéro d'un de vos tickets.",
+      "show": "Voir mes commandes",
+      "noTicket": "Pas de ticket sous la main ? Appelez le pressing."
+    },
+    "question": "Que voulez-vous faire ?",
+    "go": {
+      "pickup": {
+        "title": "Faire venir le livreur",
+        "text": "Nous prenons vos vêtements à votre porte et les rapportons propres."
+      },
+      "space": {
+        "title": "Où en est ma commande ?",
+        "text": "Voir si vos vêtements sont prêts."
+      },
+      "prices": {
+        "title": "Voir nos prix",
+        "text": "Le prix de chaque pièce."
+      }
+    },
+    "talk": "Vous préférez parler à quelqu'un ? Appelez-nous, avec plaisir.",
+    "back": "Retour",
+    "step": "Étape {n} sur {total}",
+    "start": "Revenir au début"
   }
 }

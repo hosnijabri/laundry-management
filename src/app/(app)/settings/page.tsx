@@ -7,6 +7,8 @@ import { copyDir, listBackups } from "@/lib/backup";
 import { fromMillimes, toMillimes } from "@/lib/rules";
 import { nameOf } from "@/i18n/config";
 import { PageHeader } from "@/components/bits";
+import { bonusRules } from "@/lib/bonus";
+import { loyaltyRules } from "@/lib/loyalty";
 import { SettingsTabs, type SettingsData } from "./settings-tabs";
 
 export const metadata = { title: "Settings" };
@@ -24,7 +26,11 @@ export default async function SettingsPage() {
     db.expenseCategory.findMany({ orderBy: { nameEn: "asc" } }),
     db.workshop.findMany({ orderBy: [{ sortOrder: "asc" }, { nameEn: "asc" }] }),
   ]);
-  const [prices, backups] = await Promise.all([db.$transaction((tx) => currentPrices(tx, types.map((g) => g.id))), listBackups()]);
+  const [prices, backups, plans] = await Promise.all([
+    db.$transaction((tx) => currentPrices(tx, types.map((g) => g.id))),
+    listBackups(),
+    db.packPlan.findMany({ orderBy: [{ active: "desc" }, { sortOrder: "asc" }, { createdAt: "asc" }], include: { _count: { select: { packs: true } } } }),
+  ]);
 
   const data: SettingsData = {
     me: user.id,
@@ -36,6 +42,7 @@ export default async function SettingsPage() {
       taxId: tenant.taxId,
       deliveryFee: tenant.deliveryFee.toString(),
       dailyCapacity: tenant.dailyCapacity,
+      monthlyGoal: fromMillimes(toMillimes(tenant.monthlyGoal)),
       defaultLocale: tenant.defaultLocale as "ar" | "fr" | "en",
       firstOrderNumber: tenant.firstOrderNumber,
     },
@@ -50,6 +57,7 @@ export default async function SettingsPage() {
       nameEn: s.nameEn,
       priceMultiplier: Number(s.priceMultiplier),
       active: s.active,
+      online: s.online,
       route: s.route,
       label: nameOf(s, locale),
     })),
@@ -71,6 +79,24 @@ export default async function SettingsPage() {
     })),
     backups,
     backupCopy: copyDir() ?? "",
+    copied: copyDir() ? (await listBackups(copyDir()!)).map((b) => b.name) : [],
+    bonus: bonusRules(tenant.bonusRules),
+    loyalty: loyaltyRules(tenant.loyaltyRules),
+    packPlans: plans.map((p) => ({
+      id: p.id,
+      nameAr: p.nameAr,
+      nameFr: p.nameFr,
+      nameEn: p.nameEn,
+      price: fromMillimes(toMillimes(p.price)),
+      quota: p.quota,
+      validDays: p.validDays,
+      garmentTypeIds: p.garmentTypeIds,
+      serviceIds: p.serviceIds,
+      sortOrder: p.sortOrder,
+      active: p.active,
+      label: nameOf(p, locale),
+      sold: p._count.packs,
+    })),
     categories: categories.map((c) => ({ id: c.id, nameAr: c.nameAr, nameFr: c.nameFr, nameEn: c.nameEn, active: c.active, label: nameOf(c, locale) })),
   };
 

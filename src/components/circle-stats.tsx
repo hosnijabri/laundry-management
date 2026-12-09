@@ -4,6 +4,7 @@
 import { Cell, Pie, PieChart } from "recharts";
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from "@/components/ui/chart";
 import { Ltr } from "@/components/bits";
+import { CountUp } from "@/components/motion/count-up";
 
 export type DonutPart = { key: string; label: string; value: number; color: string };
 
@@ -29,7 +30,7 @@ export function Donut({
     <div className="@container">
       <div className="grid items-center gap-4 @sm:grid-cols-[auto_minmax(0,1fr)]">
       <div className="relative mx-auto size-40">
-        <ChartContainer config={config} className="aspect-square size-40" dir="ltr">
+        <ChartContainer config={config} className="spin-in aspect-square size-40" dir="ltr">
           <PieChart>
             <ChartTooltip content={<ChartTooltipContent nameKey="key" hideLabel />} />
             {data.length ? (
@@ -44,7 +45,10 @@ export function Donut({
                 cornerRadius={4}
                 startAngle={90}
                 endAngle={-270}
-                isAnimationActive={false}
+                isAnimationActive
+                animationBegin={120}
+                animationDuration={900}
+                animationEasing="ease-out"
               >
                 {data.map((d) => (
                   <Cell key={d.key} fill={d.fill} />
@@ -57,7 +61,9 @@ export function Donut({
         </ChartContainer>
         <div className="pointer-events-none absolute inset-0 grid place-content-center text-center">
           <span className="text-2xl leading-tight font-semibold">
-            <Ltr>{center}</Ltr>
+            <Ltr>
+              <CountUp value={center} />
+            </Ltr>
           </span>
           <span className="text-xs text-muted-foreground">{centerLabel}</span>
         </div>
@@ -85,7 +91,7 @@ export function Ring({ value, label, size = 160 }: { value: number; label: strin
   const c = 2 * Math.PI * r;
   return (
     <div className="relative mx-auto" style={{ width: size, height: size }} role="img" aria-label={`${label}: ${Math.round(pct * 100)}%`}>
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="spin-in -rotate-90" aria-hidden>
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--muted)" strokeWidth={stroke} />
         {/* A zero-length arc with round caps would still draw a dot. */}
         {pct > 0 ? (
@@ -103,7 +109,9 @@ export function Ring({ value, label, size = 160 }: { value: number; label: strin
       </svg>
       <div className="absolute inset-0 grid place-content-center text-center">
         <span className="text-3xl leading-tight font-semibold">
-          <Ltr>{`${Math.round(pct * 100)}%`}</Ltr>
+          <Ltr>
+            <CountUp value={`${Math.round(pct * 100)}%`} />
+          </Ltr>
         </span>
         <span className="text-xs text-muted-foreground">{label}</span>
       </div>

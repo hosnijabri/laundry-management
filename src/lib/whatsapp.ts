@@ -13,11 +13,14 @@ export function orderWhatsappLink(
   customer: { name: string; phone: string; locale: string },
   tenant: { name: string; phone: string; openingHours: string; messages: unknown },
   now = new Date(),
+  /** Customer's tracking page; fills {link}, or is added on its own line when the shop's text has no {link}. */
+  track?: string,
 ): string {
   const texts = shopTexts(tenant.messages);
   const locale = customer.locale;
   const balance = Math.max(0, toMillimes(order.total) - toMillimes(order.paid));
-  const text = fillTemplate(localized(texts.templates[template], locale), {
+  const raw = localized(texts.templates[template], locale);
+  const text = fillTemplate(raw, {
     name: firstName(customer.name),
     order: order.orderNumber,
     count: order.itemCount,
@@ -29,6 +32,8 @@ export function orderWhatsappLink(
     paid: fromMillimes(toMillimes(order.paid)),
     balance: fromMillimes(balance),
     days: order.readyAt ? Math.floor((now.getTime() - order.readyAt.getTime()) / 86_400_000) : 0,
+    link: track ?? "",
   });
-  return whatsappLink(customer.phone, text);
+  return whatsappLink(customer.phone, track && !raw.includes("{link}") ? `${text}
+${track}` : text);
 }

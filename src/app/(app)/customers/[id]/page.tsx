@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, Banknote, CalendarClock, CircleAlert, ClipboardPlus, Pencil, ShoppingBag, Truck } from "lucide-react";
+import { ArrowLeft, Gift, Banknote, CalendarClock, CircleAlert, ClipboardPlus, Package, Pencil, ShoppingBag, Truck } from "lucide-react";
 import { requirePage } from "@/lib/session";
 import { tenantDb } from "@/lib/db";
 import { can } from "@/lib/permissions";
@@ -18,6 +18,14 @@ import { CustomerDialog } from "../customer-form";
 import { DeliveryDialog } from "@/components/delivery-dialog";
 import { shopToday } from "@/lib/domain";
 import { InvoiceStatus } from "@/components/invoice-status";
+import { loyaltyRules, loyaltyStatus } from "@/lib/loyalty";
+import { PACK_SELECT } from "@/lib/packs";
+import { nameOf } from "@/i18n/config";
+import { PackCard, SellPackDialog } from "@/components/pack-dialogs";
+import { PortalShare } from "@/components/portal-share";
+import { WeeklyPickup } from "@/components/weekly-pickup";
+import { publicBase } from "@/lib/public-url";
+import { isLocale } from "@/i18n/config";
 
 export const metadata = { title: "Customer" };
 
@@ -31,8 +39,22 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
   const c = await db.customer.findFirst({ where: { id } });
   if (!c) notFound();
 
-  const tenant = await db.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { deliveryFee: true } });
+  const tenant = await db.tenant.findUniqueOrThrow({ where: { id: user.tenantId }, select: { name: true, deliveryFee: true, loyaltyRules: true } });
+  // The WhatsApp invitation is written in the customer's language; the link is filled in on the client.
+  const tc = await getTranslations({ locale: isLocale(c.locale) ? c.locale : "ar" });
+  const portalText = tc("portal.staff.waText", { name: c.name.trim().split(/\s+/)[0], shop: tenant.name, url: "__URL__" });
+  const portalUrl = c.portalToken ? `${await publicBase()}/c/${c.portalToken}` : null;
+  const familyText = c.familyPhone
+    ? tc("portal.staff.waFamily", { family: c.familyName || "", name: c.name.trim().split(/\s+/)[0], shop: tenant.name, url: "__URL__" })
+    : "";
+  const weekly = await db.standingPickup.findFirst({ where: { customerId: c.id, active: true }, select: { weekday: true, slot: true, address: true } });
+  const points = await loyaltyStatus(db, c, loyaltyRules(tenant.loyaltyRules));
   const canInvoices = can(user.role, "invoices.manage");
+  const canSell = can(user.role, "payment.take");
+  const [packs, plans] = await Promise.all([
+    db.customerPack.findMany({ where: { customerId: c.id }, select: { ...PACK_SELECT, createdAt: true }, orderBy: { createdAt: "desc" }, take: 24 }),
+    canSell ? db.packPlan.findMany({ where: { active: true }, orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] }) : Promise.resolve([]),
+  ]);
   const [orders, agg, invoices] = await Promise.all([
     db.order.findMany({ where: { customerId: c.id }, orderBy: { receivedAt: "desc" }, take: 100, select: ORDER_ROW_SELECT }),
     db.order.aggregate({ where: { customerId: c.id }, _count: { _all: true }, _sum: { total: true, paid: true }, _max: { receivedAt: true } }),
@@ -57,6 +79,12 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           </h1>
           <p className="text-sm text-muted-foreground">
             <Ltr>{c.phone}</Ltr>
+            {c.familyPhone ? (
+              <>
+                {" · "}
+                {t("customers.familyShort", { name: c.familyName || t("customers.family") })} <Ltr>{c.familyPhone}</Ltr>
+              </>
+            ) : null}
           </p>
         </div>
         <CustomerDialog
@@ -69,6 +97,8 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
             taxId: c.taxId,
             address: c.address,
             discountPercent: c.discountPercent,
+            familyName: c.familyName,
+            familyPhone: c.familyPhone,
           }}
           canTerms={can(user.role, "price.override")}
           trigger={
@@ -97,7 +127,7 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
         </Button>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className={points ? "grid gap-4 sm:grid-cols-2 xl:grid-cols-5" : "grid gap-4 sm:grid-cols-2 xl:grid-cols-4"}>
         <Stat accent={1} icon={ShoppingBag} label={t("customers.orders")} value={agg._count._all} />
         <Stat accent={3} icon={Banknote} label={t("customers.billed")} value={fromMillimes(billed)} unit={t("common.currency")} />
         <Stat
@@ -109,6 +139,15 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
           href={balance > 0 ? `/orders?q=${encodeURIComponent(c.phone)}&unpaid=1` : undefined}
         />
         <Stat accent={5} icon={CalendarClock} label={t("customers.lastVisit")} value={agg._max.receivedAt ? fmtDate(agg._max.receivedAt, locale) : "—"} />
+        {points ? (
+          <Stat
+            accent={4}
+            icon={Gift}
+            label={t("loyalty.title")}
+            value={points.points}
+            note={points.rewards > 0 ? t("loyalty.ready", { count: points.rewards }) : t("loyalty.toNext", { count: points.toNext })}
+          />
+        ) : null}
       </div>
 
       {c.isBusiness ? (
@@ -179,6 +218,51 @@ export default async function CustomerPage({ params }: PageProps<"/customers/[id
               </Table>
             </div>
           )}
+        </Section>
+      ) : null}
+
+      {packs.length > 0 || plans.length > 0 ? (
+        <Section
+          title={t("packs.title")}
+          actions={
+            plans.length > 0 ? (
+              <SellPackDialog
+                customerId={c.id}
+                plans={plans.map((p) => ({ id: p.id, name: nameOf(p, locale), price: fromMillimes(toMillimes(p.price)), quota: p.quota, validDays: p.validDays }))}
+                trigger={
+                  <Button variant="outline" className="h-11">
+                    <Package /> {t("packs.sell")}
+                  </Button>
+                }
+              />
+            ) : null
+          }
+        >
+          {packs.length === 0 ? (
+            <p className="py-4 text-center text-sm text-muted-foreground">{t("packs.none")}</p>
+          ) : (
+            <div className="grid gap-3 md:grid-cols-2">
+              {packs.map((p) => (
+                <PackCard key={p.id} pack={p} name={nameOf(p, locale)} expired={p.expiresAt !== null && p.expiresAt <= now} canCancel={can(user.role, "price.override")} />
+              ))}
+            </div>
+          )}
+        </Section>
+      ) : null}
+
+      <Section title={t("portal.staff.title")}>
+        <PortalShare
+          customerId={c.id}
+          phone={c.phone}
+          waText={portalText}
+          url={portalUrl}
+          family={c.familyPhone ? { name: c.familyName || t("customers.family"), phone: c.familyPhone, waText: familyText } : null}
+        />
+      </Section>
+
+      {can(user.role, "delivery.manage") ? (
+        <Section title={t("weekly.title")}>
+          <WeeklyPickup customerId={c.id} address={c.address} current={weekly} />
         </Section>
       ) : null}
 

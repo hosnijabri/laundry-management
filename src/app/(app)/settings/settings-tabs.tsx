@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Controller, useFieldArray, useForm, useWatch, type FieldValues, type Path, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { DatabaseBackup, History, Pencil, Plus, Trash2 } from "lucide-react";
+import { DatabaseBackup, History, Pencil, Plus, Trash2, Cloud, CloudUpload } from "lucide-react";
 import { toast } from "sonner";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -32,11 +32,16 @@ import { Ltr, Pill, Section } from "@/components/bits";
 import { cn } from "@/lib/utils";
 import { GARMENT_ICONS, GarmentIcon } from "@/components/garment-icon";
 import { saveCategory, saveGarmentType, saveService, saveStaff, saveTexts, saveWorkshop, updateShop } from "@/actions/settings";
-import { backupNow, restoreFromBackup } from "@/actions/backup";
+import { backupNow, syncBackupCopies, restoreFromBackup } from "@/actions/backup";
 import type { BackupFile } from "@/lib/backup";
 import { categorySchema, garmentTypeSchema, serviceSchema, shopSchema, staffSchema, textsSchema } from "@/lib/schemas";
 import type { ShopTexts } from "@/lib/shop-texts";
 import type { ActionResult } from "@/lib/session";
+import { BONUS_ACTIONS, type BonusRules } from "@/lib/bonus";
+import { saveBonusRules } from "@/actions/team";
+import type { LoyaltyRules } from "@/lib/loyalty";
+import { saveLoyaltyRules } from "@/actions/loyalty";
+import { PacksSection, type PlanRow } from "./packs-section";
 
 type Garment = z.infer<typeof garmentTypeSchema> & { id: string; label: string };
 type Named = z.infer<typeof categorySchema> & { id: string; label: string };
@@ -51,6 +56,11 @@ export type SettingsData = {
   categories: Named[];
   backups: BackupFile[];
   backupCopy: string;
+  /** Backups already in the extra (cloud-synced / USB) folder. */
+  copied: string[];
+  bonus: BonusRules;
+  loyalty: LoyaltyRules;
+  packPlans: PlanRow[];
 };
 
 const LOCALES = ["ar", "fr", "en"] as const;
@@ -74,7 +84,7 @@ function useSave() {
 
 export function SettingsTabs({ data }: { data: SettingsData }) {
   const t = useTranslations();
-  const tabs = ["shop", "staff", "workshops", "garments", "services", "categories", "messages", "backups"] as const;
+  const tabs = ["shop", "staff", "workshops", "garments", "services", "categories", "messages", "bonus", "loyalty", "packs", "backups"] as const;
   // The tab lives in the URL (?tab=garments) so the sidebar can link straight to it.
   const param = useSearchParams().get("tab");
   const tab = (tabs as readonly string[]).includes(param ?? "") ? param! : "shop";
@@ -116,8 +126,21 @@ export function SettingsTabs({ data }: { data: SettingsData }) {
       <TabsContent value="messages" className="mt-4">
         <TextsForm texts={data.texts} />
       </TabsContent>
+      <TabsContent value="bonus" className="mt-4">
+        <BonusForm rules={data.bonus} />
+      </TabsContent>
+      <TabsContent value="loyalty" className="mt-4">
+        <LoyaltyForm rules={data.loyalty} />
+      </TabsContent>
+      <TabsContent value="packs" className="mt-4">
+        <PacksSection
+          plans={data.packPlans}
+          garments={data.garments.map((g) => ({ id: g.id, label: g.label }))}
+          services={data.services.map((s) => ({ id: s.id, label: s.label }))}
+        />
+      </TabsContent>
       <TabsContent value="backups" className="mt-4">
-        <BackupsSection backups={data.backups} copyFolder={data.backupCopy} />
+        <BackupsSection backups={data.backups} copyFolder={data.backupCopy} copied={data.copied} />
       </TabsContent>
     </Tabs>
   );
@@ -189,6 +212,7 @@ function ShopForm({ shop }: { shop: SettingsData["shop"] }) {
           />
         </div>
         <Field form={form} name="dailyCapacity" label={t("settings.dailyCapacity")} type="number" dir="ltr" hint={t("settings.dailyCapacityHint")} />
+        <Field form={form} name="monthlyGoal" label={t("settings.monthlyGoal")} dir="ltr" hint={t("settings.monthlyGoalHint")} />
         <Field form={form} name="firstOrderNumber" label={t("settings.firstOrderNumber")} type="number" dir="ltr" hint={t("settings.firstOrderHint")} />
         <div className="sm:col-span-2">
           <Button type="submit" className="h-11" disabled={form.formState.isSubmitting}>
@@ -197,6 +221,113 @@ function ShopForm({ shop }: { shop: SettingsData["shop"] }) {
         </div>
       </form>
     </Section>
+  );
+}
+
+function BonusForm({ rules }: { rules: BonusRules }) {
+  const t = useTranslations();
+  const save = useSave();
+  const [r, setR] = useState(rules);
+  return (
+    <form
+      className="grid max-w-3xl gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(saveBonusRules(r));
+      }}
+    >
+      <p className="text-sm text-muted-foreground">{t("settings.bonus.hint")}</p>
+      <Section title={t("settings.bonus.pointsFor")}>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {BONUS_ACTIONS.map((a) => (
+            <div key={a} className="grid gap-1.5">
+              <Label htmlFor={`pts-${a}`}>{t(`team.actions.${a}`)}</Label>
+              <Input
+                id={`pts-${a}`}
+                type="number"
+                min={0}
+                max={100}
+                dir="ltr"
+                className="h-11"
+                value={r.points[a]}
+                onChange={(e) => setR({ ...r, points: { ...r.points, [a]: Math.max(0, Math.min(100, Math.trunc(Number(e.target.value) || 0))) } })}
+              />
+            </div>
+          ))}
+        </div>
+      </Section>
+      <Section title={t("settings.bonus.prizeTitle")}>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="bonus-prize">{t("settings.bonus.prize")}</Label>
+            <Input id="bonus-prize" inputMode="decimal" dir="ltr" className="h-11" value={r.prize} onChange={(e) => setR({ ...r, prize: e.target.value })} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="bonus-period">{t("settings.bonus.period")}</Label>
+            <Select value={r.period} onValueChange={(v) => setR({ ...r, period: v as BonusRules["period"] })}>
+              <SelectTrigger id="bonus-period" className="h-11 w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="week">{t("settings.bonus.week")}</SelectItem>
+                <SelectItem value="month">{t("settings.bonus.month")}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+          <label className="flex min-h-11 items-center gap-3 sm:col-span-2">
+            <Switch checked={r.visibleToStaff} onCheckedChange={(v) => setR({ ...r, visibleToStaff: v })} />
+            <span className="text-sm">{t("settings.bonus.visibleToStaff")}</span>
+          </label>
+        </div>
+      </Section>
+      <Button type="submit" className="h-11 justify-self-start">
+        {t("common.save")}
+      </Button>
+    </form>
+  );
+}
+
+function LoyaltyForm({ rules }: { rules: LoyaltyRules }) {
+  const t = useTranslations();
+  const save = useSave();
+  const [r, setR] = useState(rules);
+  const num = (v: string, max: number, min = 0) => Math.max(min, Math.min(max, Math.trunc(Number(v) || 0)));
+  return (
+    <form
+      className="grid max-w-3xl gap-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(saveLoyaltyRules(r));
+      }}
+    >
+      <p className="text-sm text-muted-foreground">{t("settings.loyalty.hint")}</p>
+      <Section title={t("settings.tabs.loyalty")}>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <label className="flex min-h-11 items-center gap-3 sm:col-span-3">
+            <Switch checked={r.enabled} onCheckedChange={(v) => setR({ ...r, enabled: v })} />
+            <span className="text-sm font-medium">{t("settings.loyalty.enabled")}</span>
+          </label>
+          <div className="grid gap-1.5">
+            <Label htmlFor="loy-per">{t("settings.loyalty.perDinar")}</Label>
+            <Input id="loy-per" type="number" min={0} max={100} dir="ltr" className="h-11" value={r.perDinar} onChange={(e) => setR({ ...r, perDinar: num(e.target.value, 100) })} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="loy-points">{t("settings.loyalty.rewardPoints")}</Label>
+            <Input id="loy-points" type="number" min={1} max={100000} dir="ltr" className="h-11" value={r.rewardPoints} onChange={(e) => setR({ ...r, rewardPoints: num(e.target.value, 100000, 1) })} />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="loy-value">{t("settings.loyalty.rewardValue")}</Label>
+            <Input id="loy-value" inputMode="decimal" dir="ltr" className="h-11" value={r.rewardValue} onChange={(e) => setR({ ...r, rewardValue: e.target.value })} />
+          </div>
+        </div>
+        <p className="mt-3 text-sm text-muted-foreground">
+          {t("settings.loyalty.example", { points: r.perDinar * 10, reward: r.rewardPoints, value: r.rewardValue })}
+        </p>
+      </Section>
+      <Button type="submit" className="h-11 justify-self-start">
+        {t("common.save")}
+      </Button>
+    </form>
   );
 }
 
@@ -606,6 +737,7 @@ function ServiceForm({ service }: { service: SettingsData["services"][number] })
       nameEn: service.nameEn,
       priceMultiplier: service.priceMultiplier,
       active: service.active,
+      online: service.online,
     },
   });
   return (
@@ -613,7 +745,7 @@ function ServiceForm({ service }: { service: SettingsData["services"][number] })
       <p className="mb-3 text-sm text-muted-foreground">
         <Ltr>{service.code}</Ltr> · {service.route.map((s) => t(`stages.${s}`)).join(" → ")}
       </p>
-      <form className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_8rem_auto_auto] sm:items-end" onSubmit={form.handleSubmit((v) => save(saveService(v)))}>
+      <form className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_8rem_auto_auto_auto] sm:items-end" onSubmit={form.handleSubmit((v) => save(saveService(v)))}>
         {NAME_FIELDS.map(([f, l]) => (
           <Field key={f} form={form} name={f} label={`${t("settings.name")} (${l.toUpperCase()})`} dir={l === "ar" ? "rtl" : "ltr"} />
         ))}
@@ -621,6 +753,10 @@ function ServiceForm({ service }: { service: SettingsData["services"][number] })
         <label className="flex min-h-11 items-center gap-2">
           <Controller control={form.control} name="active" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
           {t("settings.active")}
+        </label>
+        <label className="flex min-h-11 items-center gap-2">
+          <Controller control={form.control} name="online" render={({ field }) => <Switch checked={field.value} onCheckedChange={field.onChange} />} />
+          {t("settings.online")}
         </label>
         <Button type="submit" variant="outline" className="h-11" disabled={form.formState.isSubmitting}>
           {t("common.save")}
@@ -672,13 +808,15 @@ function NamedForm({ row, action, addLabel }: { row: Named | null; action: SaveN
   );
 }
 
-function BackupsSection({ backups, copyFolder }: { backups: BackupFile[]; copyFolder: string }) {
+function BackupsSection({ backups, copyFolder, copied }: { backups: BackupFile[]; copyFolder: string; copied: string[] }) {
   const t = useTranslations();
   const locale = useLocale();
   const router = useRouter();
   const [pending, start] = useTransition();
   const [target, setTarget] = useState<BackupFile | null>(null);
   const [understood, setUnderstood] = useState(false);
+  const inCopy = new Set(copied);
+  const missing = backups.filter((b) => !inCopy.has(b.name)).length;
   const size = (b: number) => (b > 1_048_576 ? `${(b / 1_048_576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
 
   return (
@@ -703,9 +841,36 @@ function BackupsSection({ backups, copyFolder }: { backups: BackupFile[]; copyFo
       }
     >
       <p className="mb-2 text-sm text-muted-foreground">{t("settings.backups.hint")}</p>
-      <p className={cn("mb-4 text-sm", copyFolder ? "text-muted-foreground" : "font-medium text-warn")}>
-        {copyFolder ? t("settings.backups.copyOn", { path: copyFolder }) : t("settings.backups.copyOff")}
-      </p>
+      <div className={cn("mb-4 flex flex-wrap items-center gap-3 rounded-xl border p-3 text-sm", copyFolder ? "" : "border-warn/40 bg-warn-soft")}>
+        <Cloud className={cn("size-5 shrink-0", copyFolder ? "text-foam-ink" : "text-warn")} aria-hidden />
+        <p className={cn("me-auto min-w-0", copyFolder ? "text-muted-foreground" : "font-medium text-warn")}>
+          {copyFolder ? (
+            <>
+              {t("settings.backups.copyOn", { path: copyFolder })}{" "}
+              {missing > 0 ? <span className="font-semibold text-warn">{t("settings.backups.missing", { count: missing })}</span> : <span className="font-semibold text-good">{t("settings.backups.allCopied")}</span>}
+            </>
+          ) : (
+            t("settings.backups.copyOff")
+          )}
+        </p>
+        {copyFolder && missing > 0 ? (
+          <Button
+            variant="outline"
+            className="h-11"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const res = await syncBackupCopies({});
+                if (!res.ok) return void toast.error(t(`errors.${res.error}`));
+                toast.success(t("settings.backups.synced", { count: res.data.copied }));
+                router.refresh();
+              })
+            }
+          >
+            <CloudUpload /> {t("settings.backups.syncNow")}
+          </Button>
+        ) : null}
+      </div>
       {backups.length === 0 ? (
         <p className="rounded-lg border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">{t("settings.backups.none")}</p>
       ) : (
@@ -728,6 +893,9 @@ function BackupsSection({ backups, copyFolder }: { backups: BackupFile[]; copyFo
                   </TableCell>
                   <TableCell>
                     <Pill tone={b.kind === "auto" ? "info" : b.kind === "before-restore" ? "warn" : "neutral"}>{t(`settings.backups.kind.${b.kind}`)}</Pill>
+                    {copyFolder && inCopy.has(b.name) ? (
+                      <Cloud className="ms-2 inline size-4 text-foam-ink" aria-label={t("settings.backups.inCopy")} />
+                    ) : null}
                   </TableCell>
                   <TableCell className="text-end tnum">
                     <Ltr>{size(b.size)}</Ltr>

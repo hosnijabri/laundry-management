@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { ArrowDown, ArrowUp, type LucideIcon } from "lucide-react";
 import { Ltr } from "@/components/bits";
+import { CountUp } from "@/components/motion/count-up";
+import { Liquid } from "@/components/motion/liquid";
 import { cn } from "@/lib/utils";
 
 /** A labelled band of stat cards ("Orders", "Billing", "Garments"). */
@@ -21,6 +23,7 @@ const ACCENT = {
   1: "bg-chart-1/12 text-chart-1",
   2: "bg-chart-2/12 text-chart-2",
   3: "bg-chart-3/14 text-chart-3",
+  4: "bg-chart-4/14 text-chart-4",
   5: "bg-chart-5/14 text-chart-5",
 } as const;
 
@@ -43,6 +46,7 @@ export function Stat({
   hero,
   href,
   accent,
+  fill,
   className,
 }: {
   icon: LucideIcon;
@@ -58,6 +62,8 @@ export function Stat({
   href?: string;
   /** Round coloured icon (headline cards) instead of the neutral square. */
   accent?: keyof typeof ACCENT;
+  /** Water level behind the card (0..1), e.g. the share of garments this card counts. */
+  fill?: { level: number; tone?: "foam" | "good" | "bad" };
   className?: string;
 }) {
   const showSpark = spark && spark.length >= 4 && spark.some((v) => v > 0);
@@ -66,31 +72,34 @@ export function Stat({
     <Box
       href={href!}
       className={cn(
-        "flex min-w-0 flex-col gap-3 rounded-2xl border border-border/70 bg-card p-4 shadow-card",
-        href && "transition-[border-color,box-shadow] hover:border-primary/50 hover:shadow-sm focus-visible:outline-3 focus-visible:outline-ring/50",
+        "rise group/stat relative flex min-w-0 flex-col gap-3 overflow-hidden rounded-2xl border border-border/70 bg-card p-4 shadow-card",
+        href && "lift hover:border-primary/50 focus-visible:outline-3 focus-visible:outline-ring/50",
         hero && "p-5",
         className,
       )}
     >
-      <div className="flex items-start gap-2">
+      {fill ? <Liquid fill={fill.level} tone={fill.tone} /> : null}
+      <div className="relative flex items-start gap-2">
         <p className="me-auto text-sm font-medium text-muted-foreground">{label}</p>
         <span
           className={cn(
             "grid shrink-0 place-items-center",
-            accent ? cn("size-11 rounded-full", ACCENT[accent]) : "size-8 rounded-lg bg-muted text-muted-foreground",
+            accent ? cn("size-11 rounded-full transition-transform duration-300 ease-[var(--ease-spring)] group-hover/stat:scale-110", ACCENT[accent]) : "size-8 rounded-lg bg-muted text-muted-foreground",
           )}
         >
           <Icon className={accent ? "size-5" : "size-4"} aria-hidden />
         </span>
       </div>
-      <div className="flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2">
+      <div className="relative flex min-w-0 flex-wrap items-end gap-x-3 gap-y-2">
         <p className={cn("shrink-0 leading-none font-semibold tracking-tight whitespace-nowrap", hero ? "text-4xl sm:text-5xl" : "text-3xl")}>
-          <Ltr>{value}</Ltr>
+          <Ltr>
+            <CountUp value={value} />
+          </Ltr>
           {unit ? <span className="ms-1.5 text-sm font-medium tracking-normal text-muted-foreground">{unit}</span> : null}
         </p>
         {showSpark ? <Sparkline values={spark} width={hero ? 180 : 76} height={hero ? 56 : 32} className="ms-auto shrink-0" /> : null}
       </div>
-      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      <div className="relative flex min-h-6 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {delta ? <Delta {...delta} /> : null}
         {badge ? (
           <span

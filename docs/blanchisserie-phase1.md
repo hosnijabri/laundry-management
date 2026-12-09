@@ -155,7 +155,7 @@ Shop info, opening hours, first order number, staff (create, role, reset PIN, de
 
 ## 9. Seed data
 
-`prisma/seed.ts` creates: 1 tenant ("Yasmine Laundry", firstOrderNumber 1001), 1 branch, 4 users (owner email/password; reception, two workers with PINs), 10 garment types with prices, 4 services, ~25 orders across all stages over the last 14 days (some late, some ready 7+ days, one item on hold), payments, and a few expenses. Print the login credentials at the end of the seed.
+`prisma/seed.ts` creates: 1 tenant ("Laundry Manager", firstOrderNumber 1001), 1 branch, 4 users (owner email/password; reception, two workers with PINs), 10 garment types with prices, 4 services, ~25 orders across all stages over the last 14 days (some late, some ready 7+ days, one item on hold), payments, and a few expenses. Print the login credentials at the end of the seed.
 
 ## 10. Out of scope for Phase 1
 

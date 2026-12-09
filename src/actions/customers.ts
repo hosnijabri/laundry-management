@@ -18,7 +18,14 @@ export async function saveCustomer(raw: unknown) {
       const terms = can(user.role, "price.override")
         ? { isBusiness: input.isBusiness, taxId: input.taxId, address: input.address, discountPercent: input.isBusiness ? input.discountPercent : 0 }
         : {};
-      const data = { name: input.name, phone, locale: input.locale, ...terms };
+      // Older callers don't send the family fields: leave them as they are.
+      let family = {};
+      if (input.familyPhone !== undefined) {
+        const familyPhone = input.familyPhone ? normalizePhone(input.familyPhone) : "";
+        if (familyPhone === null) throw new RuleError("invalid_phone");
+        family = { familyName: familyPhone ? (input.familyName ?? "") : "", familyPhone };
+      }
+      const data = { name: input.name, phone, locale: input.locale, ...terms, ...family };
 
       if (input.id) {
         const before = await tx.customer.findFirst({ where: { id: input.id } });

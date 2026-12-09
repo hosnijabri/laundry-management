@@ -49,6 +49,9 @@
   --color-bad-soft: var(--bad-soft);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
+  --color-foam: var(--foam);
+  --color-foam-soft: var(--foam-soft);
+  --color-foam-ink: var(--foam-ink);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -92,6 +95,18 @@
   --chart-4: #eda100;
   --chart-5: #e87ba4;
   --radius: 0.75rem;
+  /* Wash-cycle accents: foam is decorative only (never text); foam-ink is its AA text pair. */
+  --foam: #22b8cf;
+  --foam-soft: #dff6fa;
+  --foam-ink: #0b6b7d;
+  --water-1: #4f8ff7;
+  --water-2: #22b8cf;
+  --glass: rgb(255 255 255 / 0.55);
+  /* Hero band (dashboard): deep water, always white ink (AA on both stops). */
+  --hero-from: #1d5fe0;
+  --hero-to: #0f3a9e;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   /* Sidebar: navy panel with light text; the active link is a blue pill */
   --sidebar: #0f1d3d;
   --sidebar-2: #0a1530;
@@ -106,47 +121,56 @@
 }
 
 .dark {
-  --background: #0b1220;
-  --foreground: #e6ecf7;
-  --card: #111a2e;
-  --card-foreground: #e6ecf7;
-  --popover: #142036;
-  --popover-foreground: #e6ecf7;
-  --primary: #5b8def;
-  --primary-foreground: #06122e;
-  --secondary: #1a2b4f;
-  --secondary-foreground: #c9d8ff;
-  --muted: #18233a;
-  --muted-foreground: #9aa8c2;
-  --accent: #1a2b4f;
-  --accent-foreground: #c9d8ff;
+  /* Charcoal: neutral graphite surfaces; blue only where you act (buttons, active link), teal for highlights. */
+  --background: #0e0f13;
+  --foreground: #e8eaef;
+  --card: #17191f;
+  --card-foreground: #e8eaef;
+  --popover: #1b1e25;
+  --popover-foreground: #e8eaef;
+  --primary: #4f8cff;
+  --primary-foreground: #061330;
+  --secondary: #1f232b;
+  --secondary-foreground: #d6dcea;
+  --muted: #1f222a;
+  --muted-foreground: #9aa1ae;
+  --accent: #232731;
+  --accent-foreground: #e8eaef;
   --destructive: #f2857c;
-  --border: #24314d;
-  --input: #2f3e5e;
-  --ring: #5b8def;
+  --border: #262a33;
+  --input: #323743;
+  --ring: #4f8cff;
   --good: #62c98a;
-  --good-soft: #163222;
+  --good-soft: #14261c;
   --warn: #e6a845;
-  --warn-soft: #3a2b10;
+  --warn-soft: #2d2413;
   --bad: #f2857c;
-  --bad-soft: #3d1a18;
+  --bad-soft: #321b1b;
   --info: #5b8def;
-  --info-soft: #16264a;
+  --info-soft: #172136;
   --chart-1: #3987e5;
   --chart-2: #d95926;
   --chart-3: #199e70;
   --chart-4: #c98500;
   --chart-5: #d55181;
-  --sidebar: #0a1226;
-  --sidebar-2: #060c1a;
-  --sidebar-foreground: #e6ecf7;
-  --sidebar-muted: #8e9dbb;
-  --sidebar-primary: #5b8def;
-  --sidebar-primary-foreground: #06122e;
-  --sidebar-accent: #2a55c7;
+  --sidebar: #0b0c10;
+  --sidebar-2: #08090c;
+  --sidebar-foreground: #e8eaef;
+  --sidebar-muted: #8b919d;
+  --sidebar-primary: #4f8cff;
+  --sidebar-primary-foreground: #061330;
+  --sidebar-accent: #2f66e0;
   --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: #1d2944;
-  --sidebar-ring: #5b8def;
+  --sidebar-border: #1d2027;
+  --sidebar-ring: #4f8cff;
+  --foam: #3dd6c6;
+  --foam-soft: #112a2a;
+  --foam-ink: #7fe6da;
+  --water-1: #3a74e0;
+  --water-2: #1fa6bb;
+  --glass: rgb(255 255 255 / 0.06);
+  --hero-from: #2a4fae;
+  --hero-to: #15181f;
 }
 
 @layer base {
@@ -173,19 +197,491 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Wash cycle: motion system ----------
+   One easing (--ease-out) for everything, --ease-spring only for "physical" things.
+   Transform + opacity only, so it stays smooth on counter tablets. */
+
+/* Soft water light behind every screen (fixed layer, painted once). */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(900px 480px at 100% -8%, color-mix(in oklab, var(--foam) 16%, transparent), transparent 70%),
+    radial-gradient(700px 420px at 0% 108%, color-mix(in oklab, var(--water-1) 12%, transparent), transparent 70%);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes bubble-up {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.5);
+  }
+  15% {
+    opacity: var(--bubble-alpha, 0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--drift, 12px), calc(var(--rise, 160px) * -1), 0) scale(1);
+  }
+}
+@keyframes wave-x {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes tumble {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes slosh {
+  0%,
+  100% {
+    transform: rotate(-5deg);
+  }
+  50% {
+    transform: rotate(5deg);
+  }
+}
+@keyframes gleam {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes drop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(-28px) rotate(-6deg);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(3px) rotate(1deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes sway {
+  0%,
+  100% {
+    transform: rotate(-3deg);
+  }
+  50% {
+    transform: rotate(3deg);
+  }
+}
+@keyframes wiggle {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  30% {
+    transform: rotate(-10deg);
+  }
+  65% {
+    transform: rotate(8deg);
+  }
+}
+@keyframes liquid-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes fill-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes spin-in {
+  from {
+    opacity: 0;
+    transform: rotate(-140deg) scale(0.85);
+  }
+}
+.spin-in {
+  animation: spin-in 0.8s var(--ease-out) both;
+}
+/* A garment sent to its next stage slides toward the end of the line and fades (workshop bench). */
+@keyframes advance {
+  to {
+    opacity: 0.35;
+    transform: translateX(calc(24px * var(--dir, 1))) scale(0.98);
+  }
+}
+.advance {
+  animation: advance 0.35s var(--ease-out) both;
+}
+[dir="rtl"] .advance {
+  --dir: -1;
+}
+
+/* "Do this now": a soft ring pulses out of the button three times (e.g. tell the customer it's ready). */
+.attention {
+  position: relative;
+}
+.attention::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: inherit;
+  border: 2px solid currentColor;
+  opacity: 0;
+  pointer-events: none;
+  animation: attention 1.4s var(--ease-out) 0.4s 3;
+}
+@keyframes attention {
+  0% {
+    opacity: 0.6;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.08, 1.25);
+  }
+}
+
+/* Late orders steam: three soft wisps drift up off the "late" pill. */
+.steam {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 18px;
+  pointer-events: none;
+}
+.steam > span {
+  position: absolute;
+  bottom: 0;
+  inset-inline-start: calc(30% + var(--i, 0) * 18%);
+  width: 6px;
+  height: 12px;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--bad) 45%, transparent);
+  filter: blur(2px);
+  opacity: 0;
+  animation: steam 2.4s ease-out infinite;
+}
+.steam > span:nth-child(2) {
+  --i: 1;
+  animation-delay: 0.8s;
+}
+.steam > span:nth-child(3) {
+  --i: 2;
+  animation-delay: 1.6s;
+}
+@keyframes steam {
+  0% {
+    opacity: 0;
+    transform: translateY(4px) scale(0.6);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px) translateX(3px) scale(1.3);
+  }
+}
+
+/* Collect rack: each ready order hangs from the rail and sways when you reach for it. */
+.hanger {
+  transform-origin: 50% 0;
+}
+.hanger:hover,
+.hanger:focus-within {
+  animation: hanger-sway 1.1s var(--ease-out);
+}
+@keyframes hanger-sway {
+  25% {
+    transform: rotate(2.5deg);
+  }
+  55% {
+    transform: rotate(-1.6deg);
+  }
+  80% {
+    transform: rotate(0.7deg);
+  }
+}
+
+/* Sidebar list: no scrollbar track, and items fade out at the edges instead of being cut by the header and footer. */
+.nav-scroll {
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent, #000 10px, #000 calc(100% - 28px), transparent);
+}
+.nav-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Celebration burst (src/lib/feedback.ts): bubbles fly out from the middle of the screen and pop. */
+.bubble-burst {
+  position: fixed;
+  inset-inline-start: 50%;
+  top: 45%;
+  z-index: 100;
+  pointer-events: none;
+}
+.bubble-burst > span {
+  position: absolute;
+  width: var(--s);
+  height: var(--s);
+  border-radius: 999px;
+  border: 1.5px solid color-mix(in oklab, var(--foam) 70%, white);
+  background: radial-gradient(circle at 32% 30%, white 0 15%, transparent 18%), color-mix(in oklab, var(--foam) 25%, transparent);
+  animation: burst 0.9s var(--ease-out) both;
+}
+@keyframes burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.3);
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    transform: translate(calc(var(--tx) - 50%), calc(var(--ty) - 50%)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(var(--tx) - 50%), calc(var(--ty) - 50%)) scale(1.5);
+  }
+}
+
+/* Team race lanes: the water fills, the machine token rides from the start line to its place. */
+@keyframes race {
+  from {
+    transform: translateX(calc((100% - 100cqw) * var(--dir, 1)));
+  }
+}
+.lane-fill {
+  transform-origin: left;
+  animation: fill-x 1.1s var(--ease-out) both;
+}
+.lane-token {
+  animation: race 1.1s var(--ease-out) both;
+}
+[dir="rtl"] .lane-fill {
+  transform-origin: right;
+}
+[dir="rtl"] .lane-token {
+  --dir: -1;
+}
+@keyframes zz {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0.7);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(10px, -22px) scale(1.1);
+  }
+}
+
+/* Entrance: cards and sections rise in, staggered by position (capped so long lists don't wait). */
+.rise {
+  animation: rise 0.34s var(--ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 8) * 45ms);
+}
+.stagger > :nth-child(2) { --i: 1; }
+.stagger > :nth-child(3) { --i: 2; }
+.stagger > :nth-child(4) { --i: 3; }
+.stagger > :nth-child(5) { --i: 4; }
+.stagger > :nth-child(6) { --i: 5; }
+.stagger > :nth-child(7) { --i: 6; }
+.stagger > :nth-child(n + 8) { --i: 7; }
+
+/* Rising soap bubbles (decorative). Each span sets --x, --size, --dur, --delay, --rise, --drift. */
+.bubbles {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.bubbles > span {
+  position: absolute;
+  bottom: -12px;
+  inset-inline-start: var(--x);
+  width: var(--size);
+  height: var(--size);
+  border-radius: 999px;
+  background: radial-gradient(circle at 32% 30%, rgb(255 255 255 / 0.95) 0 14%, transparent 16%),
+    radial-gradient(circle, transparent 55%, color-mix(in oklab, var(--bubble-tint, var(--foam)) 55%, white) 100%);
+  border: 1px solid color-mix(in oklab, var(--bubble-tint, var(--foam)) 40%, transparent);
+  animation: bubble-up var(--dur) linear var(--delay) infinite;
+  will-change: transform, opacity;
+}
+
+/* Water surface: an SVG wave twice the box width, sliding left forever. */
+.wave {
+  animation: wave-x var(--wave-dur, 6s) linear infinite;
+  will-change: transform;
+}
+.wave-slow {
+  --wave-dur: 9s;
+  opacity: 0.55;
+}
+
+/* Skeleton: a gleam of light across water instead of a pulse. */
+.gleam {
+  position: relative;
+  overflow: hidden;
+}
+.gleam::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--foam) 22%, transparent) 45%, rgb(255 255 255 / 0.5) 50%, transparent 80%);
+  animation: gleam 1.5s var(--ease-out) infinite;
+  animation-delay: calc(var(--i, 0) * 110ms);
+}
+.dark .gleam::after {
+  background: linear-gradient(100deg, transparent 20%, color-mix(in oklab, var(--foam) 14%, transparent) 50%, transparent 80%);
+}
+
+/* Hover lift for clickable cards. */
+.lift {
+  transition: transform 0.2s var(--ease-out), box-shadow 0.2s var(--ease-out);
+}
+@media (hover: hover) {
+  .lift:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 2px 4px rgb(15 27 51 / 0.05), 0 14px 30px -12px color-mix(in oklab, var(--primary) 35%, transparent);
+  }
+}
+
+.pop {
+  animation: pop 0.38s var(--ease-spring) both;
+}
+.drop-in {
+  animation: drop-in 0.5s var(--ease-spring) both;
+}
+
+/* Page change: the old screen ebbs away fast, the new one washes in from below. */
+@keyframes vt-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(.page-out) {
+  animation: vt-out 0.12s var(--ease-out) both;
+}
+::view-transition-new(.page-in) {
+  animation: vt-in 0.24s var(--ease-out) 0.06s both;
+}
+::view-transition-group(.pill) {
+  animation-duration: 0.32s;
+  animation-timing-function: var(--ease-spring);
+}
+
+/* Night shift: in the dark theme half the bubbles go to sleep, so the screen stays calm under shop lights at night. */
+.dark .bubbles > span:nth-child(even) {
+  display: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* Decorative loops are hidden rather than frozen mid-air. */
+  .bubbles,
+  .steam,
+  .gleam::after {
+    display: none;
+  }
+  ::view-transition-old(*),
+  ::view-transition-new(*),
+  ::view-transition-group(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
 }
 
-/* Sidebar panel */
+/* Sidebar panel: deep water, with a wave line at the bottom. */
 .sidebar-panel {
-  background: linear-gradient(180deg, var(--sidebar), var(--sidebar-2));
+  background:
+    radial-gradient(420px 260px at 50% 112%, color-mix(in oklab, var(--foam) 22%, transparent), transparent 70%),
+    linear-gradient(180deg, var(--sidebar), var(--sidebar-2));
+}
+
+/* ---------- Garment labels, 80 mm roll: QR + big code, cut on the dashed line ---------- */
+.g-label {
+  width: 80mm;
+  max-width: 100%;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 22mm minmax(0, 1fr);
+  gap: 3mm;
+  align-items: center;
+  padding: 3mm;
+  background: #fff;
+  color: #000;
+  border-bottom: 1px dashed #000;
+  font-family: var(--font-plex), "Noto Sans Arabic", system-ui, sans-serif;
+  font-size: 11.5px;
+  line-height: 1.35;
+  break-inside: avoid;
+}
+.g-label-qr {
+  width: 22mm;
+  height: 22mm;
+}
+.g-label-code {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.g-label .t-bold {
+  font-weight: 700;
+}
+.g-label .t-sm {
+  font-size: 10px;
 }
 
 /* ---------- 80 mm receipt (spec §7.4) ---------- */
@@ -242,6 +738,12 @@
 .ticket .t-item {
   padding: 1mm 0;
   border-bottom: 1px dotted #999;
+}
+.ticket .t-qr {
+  display: block;
+  width: 30mm;
+  height: 30mm;
+  margin: 0 auto 1mm;
 }
 .ticket .t-sign {
   height: 10mm;

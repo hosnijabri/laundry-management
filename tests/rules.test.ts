@@ -127,6 +127,11 @@ describe("search (rule 11)", () => {
     expect(parseSearch("20 000 001")).toEqual({ kind: "phone", phone: "20000001" });
     expect(parseSearch("+216 20000001")).toEqual({ kind: "phone", phone: "20000001" });
     expect(parseSearch("abc")).toEqual({ kind: "none" });
+    expect(parseSearch("http://192.168.1.11:3001/t/ECE0C9F1-5f9b-4ab0-847d-62b4681e33c7")).toEqual({
+      kind: "track",
+      token: "ece0c9f1-5f9b-4ab0-847d-62b4681e33c7",
+    });
+    expect(parseSearch("https://shop.tn/c/ece0c9f1-5f9b-4ab0-847d-62b4681e33c7")).toEqual({ kind: "none" });
   });
 });
 

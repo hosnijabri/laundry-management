@@ -1,4 +1,4 @@
-// Seed: Yasmine Laundry with staff, catalogue and ~25 orders spread over the last 14 days.
+// Seed: Laundry Manager demo shop with staff, catalogue and ~25 orders spread over the last 14 days.
 // Run: npx prisma db seed   (wipes the tenant "yasmine" first, so it is safe to re-run)
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -139,6 +139,8 @@ const SPECS: Spec[] = [
 
 async function wipe(tenantId: string) {
   const w = { where: { tenantId } };
+  await prisma.loyaltyRedemption.deleteMany(w);
+  await prisma.bonusAward.deleteMany(w);
   await prisma.auditLog.deleteMany(w);
   await prisma.notificationLog.deleteMany(w);
   await prisma.supplyMovement.deleteMany(w);
@@ -146,6 +148,7 @@ async function wipe(tenantId: string) {
   await prisma.expense.deleteMany(w);
   await prisma.expenseCategory.deleteMany(w);
   await prisma.delivery.deleteMany(w);
+  await prisma.standingPickup.deleteMany(w);
   await prisma.payment.deleteMany(w);
   await prisma.cashSession.deleteMany(w);
   await prisma.note.deleteMany(w);
@@ -153,6 +156,8 @@ async function wipe(tenantId: string) {
   await prisma.stageEvent.deleteMany(w);
   await prisma.garmentPhoto.deleteMany(w);
   await prisma.orderItem.deleteMany(w);
+  await prisma.customerPack.deleteMany(w);
+  await prisma.packPlan.deleteMany(w);
   await prisma.order.deleteMany(w);
   await prisma.orderCounter.deleteMany(w);
   await prisma.price.deleteMany(w);
@@ -172,7 +177,7 @@ async function main() {
 
   const tenant = await prisma.tenant.create({
     data: {
-      name: "Yasmine Laundry",
+      name: "Laundry Manager",
       slug: "yasmine",
       firstOrderNumber: 1001,
       phone: "71 234 567",
@@ -200,7 +205,7 @@ async function main() {
   const owner = await prisma.user.create({
     data: {
       tenantId,
-      name: "Yasmine",
+      name: "Nour",
       email: CREDENTIALS.owner.email,
       passwordHash: await hash(CREDENTIALS.owner.password),
       pinHash: await hash(CREDENTIALS.owner.pin),
@@ -281,6 +286,25 @@ async function main() {
   await prisma.customer.update({
     where: { id: customers[10].id },
     data: { isBusiness: true, discountPercent: 15, taxId: "1234567/B/M/000", address: "Avenue Habib Bourguiba, Tunis" },
+  });
+
+  // Prepaid packs reception can sell.
+  await prisma.packPlan.create({
+    data: {
+      tenantId,
+      nameAr: "باقة 10 قمصان",
+      nameFr: "Forfait 10 chemises",
+      nameEn: "10-shirt pack",
+      price: "25.000",
+      quota: 10,
+      validDays: 60,
+      garmentTypeIds: [types.get("shirt")!.id],
+      serviceIds: [],
+      sortOrder: 0,
+    },
+  });
+  await prisma.packPlan.create({
+    data: { tenantId, nameAr: "اشتراك شهري 30 قطعة", nameFr: "Abonnement mensuel 30 articles", nameEn: "Monthly subscription, 30 garments", price: "90.000", quota: 30, validDays: 30, garmentTypeIds: [], serviceIds: [], sortOrder: 1 },
   });
 
   // Shop supplies: two of them below their minimum, so the alert shows.
@@ -534,7 +558,7 @@ async function main() {
     data: { tenantId, kind: "PICKUP", customerId: customers[2].id, address: "Résidence Les Jasmins, Ariana", note: "Appeler avant d'arriver", scheduledFor: todayDate, fee: "3.000", createdById: reception.id },
   });
 
-  console.log("\nSeed complete — Yasmine Laundry");
+  console.log("\nSeed complete — Laundry Manager");
   console.log("────────────────────────────────────────");
   console.log(`Owner     email ${CREDENTIALS.owner.email}  password ${CREDENTIALS.owner.password}  (PIN ${CREDENTIALS.owner.pin})`);
   console.log(`Reception Sami    PIN ${CREDENTIALS.reception.pin}`);

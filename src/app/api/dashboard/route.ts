@@ -7,6 +7,9 @@ import { orderWhatsappLink } from "@/lib/whatsapp";
 import { fromMillimes, isLate, localDateKey, startOfLocalDay, toMillimes } from "@/lib/rules";
 import { DAY, periodRange } from "@/lib/period";
 import { loadStock } from "@/lib/stock";
+import { periodRange as gamePeriod } from "@/lib/bonus";
+import { heatGrid } from "@/lib/heat";
+import { publicBase } from "@/lib/public-url";
 
 
 export async function GET(req: NextRequest) {
@@ -32,6 +35,7 @@ export async function GET(req: NextRequest) {
           readyAt: true,
           collectedAt: true,
           rackSlot: true,
+          trackToken: true,
           total: true,
           paid: true,
           customer: { select: { name: true, phone: true, locale: true } },
@@ -122,6 +126,13 @@ export async function GET(req: NextRequest) {
     db.service.findMany({ where: { id: { in: serviceUse.map((r) => r.serviceId) } } }),
     db.workshop.findMany({ where: { id: { in: workshopLoad.map((r) => r.workshopId) } }, orderBy: { sortOrder: "asc" } }),
   ]);
+  // Busiest hours: always the last 8 weeks, whatever period is picked (one day is too thin for a pattern).
+  const month = gamePeriod("month", now);
+  const [heatOrders, monthPaid, base] = await Promise.all([
+    db.order.findMany({ where: { receivedAt: { gte: new Date(now.getTime() - 56 * DAY) } }, select: { receivedAt: true } }),
+    db.payment.aggregate({ where: { createdAt: { gte: month.start, lt: month.end } }, _sum: { amount: true } }),
+    publicBase(),
+  ]);
   const undos = await db.stageEvent.groupBy({
     by: ["userId"],
     where: { createdAt: inRange, undoneAt: { not: null } },
@@ -140,6 +151,10 @@ export async function GET(req: NextRequest) {
   const todayCard = sum(todayPayments.filter((p) => p.method === "CARD"));
 
   // Garments by stage (active orders)
+  const dueToday = active
+    .filter((o) => o.dueAt >= today && o.dueAt.getTime() < today.getTime() + DAY)
+    .reduce((a, o) => a + o.items.length, 0);
+
   const stageKeys = ["WAITING", "WASHING", "DRY_CLEANING", "DRYING", "IRONING", "QC", "ON_HOLD", "READY"] as const;
   const stageCounts = Object.fromEntries(stageKeys.map((k) => [k, 0])) as Record<(typeof stageKeys)[number], number>;
   for (const o of active)
@@ -304,6 +319,7 @@ export async function GET(req: NextRequest) {
             o.customer,
             tenant,
             now,
+            `${base}/t/${o.trackToken}`,
           ),
           template: daysWaiting >= 3 ? "reminder" : "ready",
         };
@@ -329,6 +345,9 @@ export async function GET(req: NextRequest) {
       by: i.createdBy.name,
       at: i.createdAt,
     })),
+    heatmap: heatGrid(heatOrders.map((o) => o.receivedAt)),
+    goal: Number(tenant.monthlyGoal) > 0 ? { target: fromMillimes(toMillimes(tenant.monthlyGoal)), done: fromMillimes(toMillimes(monthPaid._sum.amount ?? 0)) } : null,
+    drum: { dueToday, capacity: tenant.dailyCapacity, processing: stock.totals.processing },
     turnaround: [...turn.values()].map((r) => ({ service: r.name, orders: r.n, avgHours: Math.round((r.hours / r.n) * 10) / 10 })),
   });
 }

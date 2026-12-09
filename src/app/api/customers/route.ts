@@ -1,6 +1,7 @@
 import { type NextRequest } from "next/server";
 import { tenantDb } from "@/lib/db";
 import { requireApi } from "@/lib/session";
+import { PACK_SELECT, openPacksWhere, packActive } from "@/lib/packs";
 
 /** Live customer search for reception: phone digits (prefix/contains) or name. */
 export async function GET(req: NextRequest) {
@@ -28,7 +29,8 @@ export async function GET(req: NextRequest) {
         select: { orderNumber: true, rackSlot: true },
         orderBy: { readyAt: "asc" },
       },
+      packs: { where: openPacksWhere(), select: PACK_SELECT, orderBy: { createdAt: "asc" } },
     },
   });
-  return Response.json({ customers });
+  return Response.json({ customers: customers.map((c) => ({ ...c, packs: c.packs.filter((p) => packActive(p)) })) });
 }

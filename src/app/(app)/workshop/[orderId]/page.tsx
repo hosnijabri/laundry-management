@@ -4,6 +4,7 @@ import { requirePage } from "@/lib/session";
 import { tenantDb } from "@/lib/db";
 import { can } from "@/lib/permissions";
 import { loadOrder } from "@/lib/order-view";
+import { trackUrl } from "@/lib/public-url";
 import { orderWhatsappLink } from "@/lib/whatsapp";
 import { firstName } from "@/lib/format";
 import { isLate } from "@/lib/rules";
@@ -74,7 +75,7 @@ export default async function WorkshopOrderPage({ params, searchParams }: PagePr
       canResolve={can(user.role, "issue.resolve")}
       canRevert={can(user.role, "history.revert")}
       canRefund={can(user.role, "money.view")}
-      readyLink={o.readyAt && !o.collectedAt ? orderWhatsappLink("ready", { ...o, itemCount: o.items.length }, o.customer, o.tenant) : null}
+      readyLink={o.readyAt && !o.collectedAt ? orderWhatsappLink("ready", { ...o, itemCount: o.items.length }, o.customer, o.tenant, new Date(), await trackUrl(o.trackToken)) : null}
     />
   );
 }

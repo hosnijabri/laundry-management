@@ -3,14 +3,30 @@ import { useLocale, useTranslations } from "next-intl";
 import { firstName, fmtDate, fmtDateTime, money } from "@/lib/format";
 import { fromMillimes } from "@/lib/rules";
 import type { OrderView } from "@/lib/order-view";
+import { Qr } from "@/components/qr";
 
-export function CustomerTicket({ o }: { o: OrderView }) {
+/** Small line-art washing machine at the top of the receipt (black only, prints on thermal paper). */
+function TicketLogo() {
+  return (
+    <svg viewBox="0 0 40 40" width="34" height="34" aria-hidden style={{ display: "block", margin: "0 auto 1mm" }}>
+      <rect x="6" y="4" width="28" height="32" rx="5" fill="none" stroke="#000" strokeWidth="2.4" />
+      <line x1="6" y1="12" x2="34" y2="12" stroke="#000" strokeWidth="2" />
+      <circle cx="11" cy="8" r="1.4" fill="#000" />
+      <circle cx="20" cy="24" r="8" fill="none" stroke="#000" strokeWidth="2.4" />
+      <path d="M14.5 25.5q2.75 -2.5 5.5 0t5.5 0" fill="none" stroke="#000" strokeWidth="1.8" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** `trackUrl`: when given, the receipt carries a QR code to the customer's tracking page. `points`: loyalty balance, when loyalty is on. */
+export function CustomerTicket({ o, trackUrl, points }: { o: OrderView; trackUrl?: string; points?: number }) {
   const t = useTranslations();
   const locale = useLocale();
   const counts = new Map<string, number>();
   o.items.forEach((i) => counts.set(i.name, (counts.get(i.name) ?? 0) + 1));
   return (
     <div className="ticket">
+      <TicketLogo />
       <p className="t-center t-bold t-lg">{o.tenant.name}</p>
       {o.tenant.phone ? (
         <p className="t-center">
@@ -49,6 +65,11 @@ export function CustomerTicket({ o }: { o: OrderView }) {
               </td>
             </tr>
           ) : null}
+          {o.packGarments > 0 ? (
+            <tr>
+              <td colSpan={2}>{t("ticket.fromPack", { count: o.packGarments })}</td>
+            </tr>
+          ) : null}
           {Number(o.discount) > 0 ? (
             <tr>
               <td>{t("ticket.discount")}</td>
@@ -78,7 +99,14 @@ export function CustomerTicket({ o }: { o: OrderView }) {
         </tbody>
       </table>
       <p className="t-sm">{t("common.currency")}</p>
+      {points !== undefined ? <p className="t-center t-bold">{t("loyalty.ticket", { points })}</p> : null}
       <hr />
+      {trackUrl ? (
+        <div className="t-center" style={{ margin: "1mm 0 2mm" }}>
+          <Qr value={trackUrl} label={t("ticket.scanToTrack")} className="t-qr" />
+          <p className="t-sm t-bold">{t("ticket.scanToTrack")}</p>
+        </div>
+      ) : null}
       <p className="t-sm">{o.tenant.tracking}</p>
       <p className="t-sm">{o.tenant.policy}</p>
       {o.tenant.openingHours ? (
@@ -128,7 +156,8 @@ function WorkshopSlip({ o, items, workshop }: { o: OrderView; items: OrderView["
             <bdi dir="ltr" className="t-bold">
               {i.code}
             </bdi>{" "}
-            {i.name} · {t(`colours.${i.colour}`)}
+            {i.name}
+            {i.colour ? ` · ${t(`colours.${i.colour}`)}` : ""}
           </p>
           <p className="t-sm">{i.serviceName}</p>
           {i.instructions.length ? <p className="t-bold">{i.instructions.map((x) => t(`instructions.${x}`)).join(" · ")}</p> : null}

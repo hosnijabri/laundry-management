@@ -94,34 +94,45 @@ model Tenant {
   deliveryFee      Decimal  @default(0) @db.Decimal(10, 3)
   /// Most garments the shop wants due on one day; 0 = no limit. Reception gets a warning above it.
   dailyCapacity    Int      @default(0)
+  /// Revenue the owner aims for each calendar month; 0 = no goal (dashboard ring hidden).
+  monthlyGoal      Decimal  @default(0) @db.Decimal(10, 3)
+  /// Team bonus game: points per action and the prize, see src/lib/bonus.ts.
+  bonusRules       Json     @default("{}")
+  /// Loyalty points: earn rate, reward size and value, see src/lib/loyalty.ts.
+  loyaltyRules     Json     @default("{}")
   /// WhatsApp templates and ticket texts per locale: { templates: { ticket|ready|reminder: {ar,fr,en} }, policy: {...}, tracking: {...} }
   messages         Json     @default("{}")
   createdAt        DateTime @default(now())
 
-  branches          Branch[]
-  users             User[]
-  customers         Customer[]
-  garmentTypes      GarmentType[]
-  services          Service[]
-  prices            Price[]
-  counter           OrderCounter?
-  orders            Order[]
-  orderItems        OrderItem[]
-  stageEvents       StageEvent[]
-  issues            Issue[]
-  notes             Note[]
-  payments          Payment[]
-  cashSessions      CashSession[]
-  expenseCategories ExpenseCategory[]
-  workshops         Workshop[]
-  expenses          Expense[]
-  notifications     NotificationLog[]
-  auditLogs         AuditLog[]
-  invoices          Invoice[]
-  deliveries        Delivery[]
-  garmentPhotos     GarmentPhoto[]
-  supplyItems       SupplyItem[]
-  supplyMovements   SupplyMovement[]
+  branches           Branch[]
+  users              User[]
+  customers          Customer[]
+  garmentTypes       GarmentType[]
+  services           Service[]
+  prices             Price[]
+  counter            OrderCounter?
+  orders             Order[]
+  orderItems         OrderItem[]
+  stageEvents        StageEvent[]
+  issues             Issue[]
+  notes              Note[]
+  payments           Payment[]
+  cashSessions       CashSession[]
+  expenseCategories  ExpenseCategory[]
+  workshops          Workshop[]
+  expenses           Expense[]
+  notifications      NotificationLog[]
+  auditLogs          AuditLog[]
+  invoices           Invoice[]
+  deliveries         Delivery[]
+  garmentPhotos      GarmentPhoto[]
+  supplyItems        SupplyItem[]
+  supplyMovements    SupplyMovement[]
+  bonusAwards        BonusAward[]
+  loyaltyRedemptions LoyaltyRedemption[]
+  packPlans          PackPlan[]
+  standingPickups    StandingPickup[]
+  customerPacks      CustomerPack[]
 }
 
 model Branch {
@@ -153,25 +164,28 @@ model User {
   workshopId   String?  @db.Uuid
   createdAt    DateTime @default(now())
 
-  tenant             Tenant            @relation(fields: [tenantId], references: [id])
-  workshop           Workshop?         @relation(fields: [workshopId], references: [id])
-  ordersCreated      Order[]           @relation("OrderCreatedBy")
-  ordersCollected    Order[]           @relation("OrderCollectedBy")
+  tenant             Tenant              @relation(fields: [tenantId], references: [id])
+  workshop           Workshop?           @relation(fields: [workshopId], references: [id])
+  ordersCreated      Order[]             @relation("OrderCreatedBy")
+  ordersCollected    Order[]             @relation("OrderCollectedBy")
   stageEvents        StageEvent[]
-  issuesReported     Issue[]           @relation("IssueCreatedBy")
-  issuesResolved     Issue[]           @relation("IssueResolvedBy")
+  issuesReported     Issue[]             @relation("IssueCreatedBy")
+  issuesResolved     Issue[]             @relation("IssueResolvedBy")
   notes              Note[]
   payments           Payment[]
-  cashSessionsOpened CashSession[]     @relation("CashOpenedBy")
-  cashSessionsClosed CashSession[]     @relation("CashClosedBy")
+  cashSessionsOpened CashSession[]       @relation("CashOpenedBy")
+  cashSessionsClosed CashSession[]       @relation("CashClosedBy")
   expenses           Expense[]
   notificationsSent  NotificationLog[]
   auditLogs          AuditLog[]
   invoicesCreated    Invoice[]
-  deliveriesCreated  Delivery[]        @relation("DeliveryCreatedBy")
-  deliveriesDone     Delivery[]        @relation("DeliveryDoneBy")
+  deliveriesCreated  Delivery[]          @relation("DeliveryCreatedBy")
+  deliveriesDone     Delivery[]          @relation("DeliveryDoneBy")
   photosTaken        GarmentPhoto[]
   supplyMovements    SupplyMovement[]
+  bonusesWon         BonusAward[]        @relation("BonusWinner")
+  bonusesGiven       BonusAward[]        @relation("BonusGivenBy")
+  loyaltyRedemptions LoyaltyRedemption[]
 
   @@unique([tenantId, email])
   @@index([tenantId])
@@ -193,11 +207,19 @@ model Customer {
   address         String   @default("")
   /// Applied automatically to every order of this client (0-100).
   discountPercent Int      @default(0)
+  /// Secret of the customer's personal page (/c/<token>); null until staff first share it.
+  portalToken     String?  @unique @db.Uuid
+  /// A relative who helps (son, daughter…): gets the same WhatsApp messages and the customer page link.
+  familyName      String   @default("")
+  familyPhone     String   @default("")
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  orders   Order[]
-  invoices Invoice[]
-  deliveries Delivery[]
+  tenant             Tenant              @relation(fields: [tenantId], references: [id])
+  orders             Order[]
+  invoices           Invoice[]
+  deliveries         Delivery[]
+  loyaltyRedemptions LoyaltyRedemption[]
+  packs              CustomerPack[]
+  standingPickup     StandingPickup?
 
   @@unique([tenantId, phone])
 }
@@ -235,6 +257,8 @@ model Service {
   priceMultiplier Decimal @default(1) @db.Decimal(6, 3)
   sortOrder       Int     @default(0)
   active          Boolean @default(true)
+  /// false = still used at reception, hidden from the customer page and online pickups
+  online          Boolean @default(true)
 
   tenant Tenant      @relation(fields: [tenantId], references: [id])
   prices Price[]
@@ -291,19 +315,22 @@ model Order {
   createdById   String      @db.Uuid
   /// Set when a business client's order is put on a monthly invoice.
   invoiceId     String?     @db.Uuid
+  /// Secret for the customer's public tracking page (/t/<token>). Random, unrelated to the order id.
+  trackToken    String      @unique @default(dbgenerated("gen_random_uuid()")) @db.Uuid
 
-  tenant        Tenant            @relation(fields: [tenantId], references: [id])
-  branch        Branch            @relation(fields: [branchId], references: [id])
-  customer      Customer          @relation(fields: [customerId], references: [id])
-  invoice       Invoice?          @relation(fields: [invoiceId], references: [id])
-  createdBy     User              @relation("OrderCreatedBy", fields: [createdById], references: [id])
-  collectedBy   User?             @relation("OrderCollectedBy", fields: [collectedById], references: [id])
-  items         OrderItem[]
-  notes         Note[]
-  payments      Payment[]
-  notifications NotificationLog[]
-  deliveries    Delivery[]
-  photos        GarmentPhoto[]
+  tenant             Tenant              @relation(fields: [tenantId], references: [id])
+  branch             Branch              @relation(fields: [branchId], references: [id])
+  customer           Customer            @relation(fields: [customerId], references: [id])
+  invoice            Invoice?            @relation(fields: [invoiceId], references: [id])
+  createdBy          User                @relation("OrderCreatedBy", fields: [createdById], references: [id])
+  collectedBy        User?               @relation("OrderCollectedBy", fields: [collectedById], references: [id])
+  items              OrderItem[]
+  notes              Note[]
+  payments           Payment[]
+  notifications      NotificationLog[]
+  deliveries         Delivery[]
+  photos             GarmentPhoto[]
+  loyaltyRedemptions LoyaltyRedemption[]
 
   @@unique([tenantId, orderNumber])
   @@index([tenantId, status])
@@ -311,35 +338,38 @@ model Order {
 }
 
 model OrderItem {
-  id            String   @id @default(uuid()) @db.Uuid
-  tenantId      String   @db.Uuid
-  orderId       String   @db.Uuid
-  itemSeq       Int
-  code          String
-  garmentTypeId String   @db.Uuid
-  pieceName     String
-  serviceId     String   @db.Uuid
-  priceSnapshot Decimal  @db.Decimal(10, 3)
-  colour        String
-  brand         String?
-  conditions    String[]
-  instructions  String[]
-  note          String?
-  setGroup      String?
-  currentStage  Stage    @default(WAITING)
-  onHold        Boolean  @default(false)
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  orderId        String   @db.Uuid
+  itemSeq        Int
+  code           String
+  garmentTypeId  String   @db.Uuid
+  pieceName      String
+  serviceId      String   @db.Uuid
+  priceSnapshot  Decimal  @db.Decimal(10, 3)
+  colour         String
+  brand          String?
+  conditions     String[]
+  instructions   String[]
+  note           String?
+  setGroup       String?
+  currentStage   Stage    @default(WAITING)
+  onHold         Boolean  @default(false)
   /// Snapshot of the garment type's workshop at intake, so later settings changes don't move work in progress.
-  workshopId    String   @db.Uuid
+  workshopId     String   @db.Uuid
+  /// The customer's prepaid pack that paid for this garment (priceSnapshot then holds only an express surcharge).
+  customerPackId String?  @db.Uuid
 
-  tenant      Tenant       @relation(fields: [tenantId], references: [id])
-  workshop    Workshop     @relation(fields: [workshopId], references: [id])
-  order       Order        @relation(fields: [orderId], references: [id])
-  garmentType GarmentType  @relation(fields: [garmentTypeId], references: [id])
-  service     Service      @relation(fields: [serviceId], references: [id])
-  stageEvents StageEvent[]
-  issues      Issue[]
-  notes       Note[]
-  photos      GarmentPhoto[]
+  tenant       Tenant         @relation(fields: [tenantId], references: [id])
+  workshop     Workshop       @relation(fields: [workshopId], references: [id])
+  order        Order          @relation(fields: [orderId], references: [id])
+  garmentType  GarmentType    @relation(fields: [garmentTypeId], references: [id])
+  service      Service        @relation(fields: [serviceId], references: [id])
+  customerPack CustomerPack?  @relation(fields: [customerPackId], references: [id], onDelete: Restrict)
+  stageEvents  StageEvent[]
+  issues       Issue[]
+  notes        Note[]
+  photos       GarmentPhoto[]
 
   @@unique([orderId, itemSeq])
   @@unique([tenantId, code])
@@ -404,24 +434,28 @@ model Note {
   @@index([orderId])
 }
 
+/// Money in or out. Belongs to exactly one order or one prepaid pack sale (DB check constraint).
 model Payment {
-  id            String        @id @default(uuid()) @db.Uuid
-  tenantId      String        @db.Uuid
-  orderId       String        @db.Uuid
+  id             String        @id @default(uuid()) @db.Uuid
+  tenantId       String        @db.Uuid
+  orderId        String?       @db.Uuid
+  customerPackId String?       @db.Uuid
   /// Negative amount = refund.
-  amount        Decimal       @db.Decimal(10, 3)
-  method        PaymentMethod
-  cashSessionId String?       @db.Uuid
-  userId        String        @db.Uuid
-  createdAt     DateTime      @default(now())
+  amount         Decimal       @db.Decimal(10, 3)
+  method         PaymentMethod
+  cashSessionId  String?       @db.Uuid
+  userId         String        @db.Uuid
+  createdAt      DateTime      @default(now())
 
-  tenant      Tenant       @relation(fields: [tenantId], references: [id])
-  order       Order        @relation(fields: [orderId], references: [id])
-  cashSession CashSession? @relation(fields: [cashSessionId], references: [id])
-  user        User         @relation(fields: [userId], references: [id])
+  tenant       Tenant        @relation(fields: [tenantId], references: [id])
+  order        Order?        @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  customerPack CustomerPack? @relation(fields: [customerPackId], references: [id], onDelete: Restrict)
+  cashSession  CashSession?  @relation(fields: [cashSessionId], references: [id])
+  user         User          @relation(fields: [userId], references: [id])
 
   @@index([tenantId, createdAt])
   @@index([orderId])
+  @@index([customerPackId])
 }
 
 model CashSession {
@@ -601,29 +635,56 @@ model SupplyMovement {
 /// One trip by the driver: PICKUP = fetch dirty clothes (the order is created at the shop afterwards),
 /// RETURN = bring a ready order back. The fee is part of the linked order's total.
 model Delivery {
-  id            String         @id @default(uuid()) @db.Uuid
-  tenantId      String         @db.Uuid
-  kind          DeliveryKind
-  status        DeliveryStatus @default(PENDING)
-  customerId    String         @db.Uuid
-  orderId       String?        @db.Uuid
-  address       String
-  scheduledFor  DateTime       @db.Date
-  fee           Decimal        @default(0) @db.Decimal(10, 3)
-  note          String         @default("")
-  createdById   String         @db.Uuid
-  createdAt     DateTime       @default(now())
-  doneAt        DateTime?
-  doneById      String?        @db.Uuid
+  id           String         @id @default(uuid()) @db.Uuid
+  tenantId     String         @db.Uuid
+  kind         DeliveryKind
+  status       DeliveryStatus @default(PENDING)
+  customerId   String         @db.Uuid
+  orderId      String?        @db.Uuid
+  address      String
+  scheduledFor DateTime       @db.Date
+  fee          Decimal        @default(0) @db.Decimal(10, 3)
+  note         String         @default("")
+  /// PICKUP asked from the customer page: [{ garmentTypeId, serviceId, qty }] and the time of day wanted.
+  items        Json           @default("[]")
+  slot         String         @default("")
+  /// Null when the customer asked for it from their page, or it came from their weekly pickup.
+  createdById  String?        @db.Uuid
+  /// Set when generated from the customer's weekly pickup; one trip per week and date.
+  standingId   String?        @db.Uuid
+  createdAt    DateTime       @default(now())
+  doneAt       DateTime?
+  doneById     String?        @db.Uuid
 
-  tenant    Tenant   @relation(fields: [tenantId], references: [id])
-  customer  Customer @relation(fields: [customerId], references: [id])
-  order     Order?   @relation(fields: [orderId], references: [id])
-  createdBy User     @relation("DeliveryCreatedBy", fields: [createdById], references: [id])
-  doneBy    User?    @relation("DeliveryDoneBy", fields: [doneById], references: [id])
+  tenant    Tenant          @relation(fields: [tenantId], references: [id])
+  customer  Customer        @relation(fields: [customerId], references: [id])
+  order     Order?          @relation(fields: [orderId], references: [id])
+  createdBy User?           @relation("DeliveryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  standing  StandingPickup? @relation(fields: [standingId], references: [id], onDelete: SetNull)
+  doneBy    User?           @relation("DeliveryDoneBy", fields: [doneById], references: [id])
 
+  @@unique([standingId, scheduledFor])
   @@index([tenantId, status, scheduledFor])
   @@index([orderId])
+}
+
+/// The driver fetches this customer's clothes every week on the same day, without anyone booking it.
+model StandingPickup {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  customerId String   @unique @db.Uuid
+  /// 0 = Sunday … 6 = Saturday, in the shop's calendar.
+  weekday    Int
+  slot       String   @default("morning")
+  address    String
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  tenant     Tenant     @relation(fields: [tenantId], references: [id])
+  customer   Customer   @relation(fields: [customerId], references: [id])
+  deliveries Delivery[]
+
+  @@index([tenantId, active])
 }
 
 /// Intake photo of a garment (stored in the database, so backups cover it). Already shrunk to a small JPEG by the browser.
@@ -643,4 +704,98 @@ model GarmentPhoto {
 
   @@index([orderId])
   @@index([orderItemId])
+}
+
+/// A bonus the owner gave a worker for a period of the team game (history; money itself is paid outside the app).
+model BonusAward {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @db.Uuid
+  userId      String   @db.Uuid
+  periodStart DateTime
+  periodEnd   DateTime
+  points      Int
+  amount      Decimal  @db.Decimal(10, 3)
+  note        String   @default("")
+  givenById   String   @db.Uuid
+  createdAt   DateTime @default(now())
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id])
+  user    User   @relation("BonusWinner", fields: [userId], references: [id])
+  givenBy User   @relation("BonusGivenBy", fields: [givenById], references: [id])
+
+  @@index([tenantId, createdAt])
+}
+
+/// A loyalty reward used on an order: the points spent and the discount it gave (added to Order.discount).
+model LoyaltyRedemption {
+  id         String   @id @default(uuid()) @db.Uuid
+  tenantId   String   @db.Uuid
+  customerId String   @db.Uuid
+  orderId    String   @db.Uuid
+  points     Int
+  amount     Decimal  @db.Decimal(10, 3)
+  userId     String   @db.Uuid
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+  order    Order    @relation(fields: [orderId], references: [id])
+  user     User     @relation(fields: [userId], references: [id])
+
+  @@index([tenantId, customerId])
+}
+
+/// A prepaid pack the shop sells (Settings › Packs): so many garments for a fixed price, valid for some days.
+/// A "monthly subscription" is a plan valid 30 days that the customer buys again each month.
+model PackPlan {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @db.Uuid
+  nameAr         String
+  nameFr         String
+  nameEn         String
+  price          Decimal  @db.Decimal(10, 3)
+  /// Garments it pays for (one per order line: a 2-piece suit counts once).
+  quota          Int
+  /// Days it stays valid after the sale; 0 = never expires.
+  validDays      Int      @default(30)
+  /// Garment types it covers; empty = all.
+  garmentTypeIds String[]
+  /// Services it covers; empty = all.
+  serviceIds     String[]
+  sortOrder      Int      @default(0)
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+
+  tenant Tenant         @relation(fields: [tenantId], references: [id])
+  packs  CustomerPack[]
+
+  @@index([tenantId])
+}
+
+/// A pack sold to a customer. The plan's terms are copied at the sale, so editing the plan never changes packs already sold.
+model CustomerPack {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @db.Uuid
+  customerId     String    @db.Uuid
+  planId         String    @db.Uuid
+  nameAr         String
+  nameFr         String
+  nameEn         String
+  price          Decimal   @db.Decimal(10, 3)
+  quota          Int
+  used           Int       @default(0)
+  garmentTypeIds String[]
+  serviceIds     String[]
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+  /// Cancelled (and refunded) before any garment used it.
+  cancelledAt    DateTime?
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id])
+  customer Customer    @relation(fields: [customerId], references: [id])
+  plan     PackPlan    @relation(fields: [planId], references: [id])
+  payments Payment[]
+  items    OrderItem[]
+
+  @@index([tenantId, customerId])
 }
